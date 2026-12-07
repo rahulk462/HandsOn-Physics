@@ -1,7 +1,7 @@
 # Builds the Flutter app for the web and publishes it on GitHub Pages, so
 # anyone can open it from a link instead of running it on localhost:
 #
-#   https://vega-77.github.io/HackRU/
+#   https://rahulk462.github.io/HandsOn-Physics/
 #
 # Pages serves over https, which phone browsers require before a page may use
 # the camera, so the link also works on an iPhone with its real camera.
@@ -40,8 +40,8 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
-      # Pages serves the site under /HackRU/, not the domain root.
-      - run: flutter build web --release --base-href /HackRU/
+      # Pages serves the site under /HandsOn-Physics/, not the domain root.
+      - run: flutter build web --release --base-href /HandsOn-Physics/
 
       - uses: actions/upload-pages-artifact@v3
         with:
