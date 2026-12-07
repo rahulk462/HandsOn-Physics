@@ -222,6 +222,43 @@ class KinematicsEngine:
         )
         return velocity, acceleration
 
+    def circular_velocity(self, center: Vector2D) -> Optional[tuple[Vector2D, float]]:
+        """Velocity of an object going round ``center``, from how fast its angle turns,
+        and that angular velocity (rad/s, counterclockwise positive).
+
+        The generic quadratic fit reads the velocity at the newest end of a curved
+        window, where it overshoots by several percent on a turntable. The angle
+        about the centre changes almost linearly instead, so a quadratic fit of it is
+        accurate, and the speed is that angular velocity times the radius. Only the
+        velocity is replaced here: the acceleration stays the generic fit's, so it can
+        be compared with v^2 / r.
+        """
+
+        if len(self._samples) < 3:
+            return None
+        latest = self._samples[-1]
+        radius = hypot(latest.x - center.x, latest.y - center.y)
+        if radius <= 0.0:
+            return None
+        times = [sample.timestamp - latest.timestamp for sample in self._samples]
+        angles: list[float] = []
+        for sample in self._samples:
+            angle = atan2(sample.y - center.y, sample.x - center.x)
+            if angles:
+                angle = angles[-1] + (angle - angles[-1] + pi) % (2 * pi) - pi
+            angles.append(angle)
+        span = -times[0]
+        if span <= 0.0:
+            return None
+        try:
+            _, linear, _ = _quadratic_least_squares([t / span for t in times], angles)
+        except ValueError:
+            return None
+        omega = linear / span
+        # Counterclockwise is the direction of increasing angle.
+        tangent = Vector2D(-(latest.y - center.y) / radius, (latest.x - center.x) / radius)
+        return Vector2D(tangent.x * omega * radius, tangent.y * omega * radius), omega
+
     def add_sample(
         self,
         timestamp: float,
@@ -444,3 +481,53 @@ def _solve_3x3(matrix: list[list[float]]) -> list[float]:
                 matrix[row][item] -= factor * matrix[column][item]
 
     return [matrix[row][3] for row in range(3)]
+
+
+def fit_circle(
+    points: list[tuple[float, float]], min_arc_rad: float = pi / 2, max_residual: float = 0.08,
+) -> Optional[tuple[Vector2D, float]]:
+    """Centre and radius of the circle through a path, or None if it isn't one yet.
+
+    An algebraic (Kasa) least-squares fit. It needs the path to sweep at least
+    ``min_arc_rad`` around the fitted centre, because a short arc fits circles of
+    almost any size, and every point within ``max_residual`` of the radius
+    (as a fraction of it), so a straight or wandering path is rejected.
+    """
+
+    if len(points) < 8:
+        return None
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    # Centring first keeps the normal equations well conditioned.
+    us = [x - mx for x in xs]
+    vs = [y - my for y in ys]
+    if max(hypot(u, v) for u, v in zip(us, vs)) < 0.02:
+        return None
+    matrix = [
+        [sum(u * u for u in us), sum(u * v for u, v in zip(us, vs)), sum(us),
+         sum(u * (u * u + v * v) for u, v in zip(us, vs))],
+        [sum(u * v for u, v in zip(us, vs)), sum(v * v for v in vs), sum(vs),
+         sum(v * (u * u + v * v) for u, v in zip(us, vs))],
+        [sum(us), sum(vs), float(len(us)), sum(u * u + v * v for u, v in zip(us, vs))],
+    ]
+    try:
+        twice_cu, twice_cv, _ = _solve_3x3(matrix)
+    except ValueError:
+        return None
+    cu, cv = twice_cu / 2.0, twice_cv / 2.0
+    radii = [hypot(u - cu, v - cv) for u, v in zip(us, vs)]
+    radius = sum(radii) / len(radii)
+    if radius <= 0 or max(abs(r - radius) for r in radii) > max_residual * radius:
+        return None
+    # How far round the centre the path goes: the angles' unwrapped spread, capped at a
+    # full turn, since later laps retrace the first.
+    angles = [atan2(v - cv, u - cu) for u, v in zip(us, vs)]
+    swept, low, high = 0.0, 0.0, 0.0
+    for before, after in zip(angles, angles[1:]):
+        step = (after - before + pi) % (2 * pi) - pi
+        swept += step
+        low, high = min(low, swept), max(high, swept)
+    if high - low < min_arc_rad:
+        return None
+    return Vector2D(cu + mx, cv + my), radius

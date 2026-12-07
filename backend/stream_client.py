@@ -163,7 +163,7 @@ def main() -> None:
     p.add_argument("--loop", action="store_true", help="restart a video file when it ends")
     p.add_argument("--aruco", type=float, nargs=2, metavar=("WIDTH_M", "HEIGHT_M"),
                    help="calibrate with ArUco markers 0-3 on a rectangle of this size (center to center)")
-    p.add_argument("--mode", choices=("free_fall", "ramp", "pendulum", "collision"),
+    p.add_argument("--mode", choices=("free_fall", "ramp", "pendulum", "collision", "circular_motion", "rotation"),
                    help="enable the corresponding physics state response")
     p.add_argument("--mass-kg", type=float, default=0.1)
     p.add_argument("--px-per-m", type=float, help="simple metric calibration for synthetic or fixed-camera tests")

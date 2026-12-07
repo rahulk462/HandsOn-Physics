@@ -1,4 +1,4 @@
-"""Model-derived forces and energy for the four experiment modes.
+"""Model-derived forces and energy for each experiment mode.
 
 Measured velocity and acceleration come from :mod:`kinematics`. These helpers
 only add quantities justified by the selected model and available geometry.
@@ -6,11 +6,17 @@ only add quantities justified by the selected model and available geometry.
 
 from __future__ import annotations
 
-from math import atan2, cos, degrees, hypot, radians, sin
+from math import atan2, cos, degrees, hypot, pi, radians, sin
 
 from .kinematics import Vector2D
 
 GRAVITY_MPS2 = 9.81
+
+# I / (m R^2) for each shape the rolling race offers. Rolling without slipping, a
+# shape's kinetic energy is (1 + factor) * 1/2 m v^2, so it rolls down a slope at
+# g sin(angle) / (1 + factor): the ball first, then the disk, then the hoop.
+ROLLING_SHAPES = {"hoop": 1.0, "cylinder": 0.5, "sphere": 0.4, "shell": 2.0 / 3.0}
+DEFAULT_ROLLING_SHAPE = "cylinder"
 
 
 def _force(name: str, x: float, y: float) -> dict:
@@ -39,13 +45,14 @@ def motion_model(
     kinetic = 0.5 * mass_kg * velocity.magnitude**2
     energy = {"kinetic": kinetic}
 
-    if mode in ("free_fall", "ramp", "pendulum"):
+    # Circular motion is filmed from above, so gravity points into the picture.
+    if mode in ("free_fall", "ramp", "pendulum", "rotation"):
         forces.append(_force("gravity", 0.0, -mass_kg * GRAVITY_MPS2))
 
-    if mode in ("free_fall", "ramp"):
+    if mode in ("free_fall", "ramp", "rotation"):
         energy["potential"] = mass_kg * GRAVITY_MPS2 * position.y
 
-    if mode == "ramp" and settings.get("ramp_angle_deg") is not None:
+    if mode in ("ramp", "rotation") and settings.get("ramp_angle_deg") is not None:
         angle = radians(float(settings["ramp_angle_deg"]))
         # Positive angle is a ramp rising toward +X. A negative angle rises
         # toward -X. The plane's normal points upward.
@@ -75,8 +82,45 @@ def motion_model(
             # This coefficient assumes a sliding body and that the residual
             # tangential force is kinetic friction. A rolling ball does not
             # satisfy that assumption, so do not report mu by default.
-            if settings.get("sliding_body") and normal_magnitude > 0:
+            if mode == "ramp" and settings.get("sliding_body") and normal_magnitude > 0:
                 extras["mu"] = abs(residual) / normal_magnitude
+            # A rolling body speeds up at g sin(angle) / (1 + I/mR^2), so its measured
+            # acceleration gives I/mR^2 back. Only while it clearly speeds up downhill.
+            downhill = abs(parallel_magnitude) / mass_kg
+            gained = -along / mass_kg if parallel_magnitude < 0 else along / mass_kg
+            if mode == "rotation" and downhill > 0.3 and gained > 0.1 * downhill:
+                extras["inertia_factor_measured"] = downhill / gained - 1.0
+
+    if mode == "rotation":
+        factor = ROLLING_SHAPES.get(settings.get("rolling_shape") or DEFAULT_ROLLING_SHAPE, 0.5)
+        extras["inertia_factor"] = factor
+        # Rolling without slipping ties the spin to the speed (omega = v / R), so the
+        # spin energy follows from the speed without measuring the radius.
+        energy["rotational"] = factor * kinetic
+
+    if mode == "circular_motion" and settings.get("circle_center_m") is not None:
+        center = settings["circle_center_m"]
+        dx = position.x - float(center["x"])
+        dy = position.y - float(center["y"])
+        radius = hypot(dx, dy)
+        if radius > 0:
+            inward = Vector2D(-dx / radius, -dy / radius)
+            tangent = Vector2D(-inward.y, inward.x)
+            tangential_speed = velocity.x * tangent.x + velocity.y * tangent.y
+            required = mass_kg * tangential_speed**2 / radius
+            # On a turntable, static friction is what pulls the object round. The model
+            # says how big it must be; the measured net force should match it.
+            forces.append(_force("friction", inward.x * required, inward.y * required))
+            omega = abs(tangential_speed) / radius
+            extras.update({
+                "radius_m": radius,
+                "omega_rad_s": omega,
+                "centripetal_model_mps2": tangential_speed**2 / radius,
+            })
+            if omega > 0.05:
+                extras["period_s"] = 2 * pi / omega
+            if acceleration is not None:
+                extras["centripetal_measured_mps2"] = acceleration.x * inward.x + acceleration.y * inward.y
 
     if mode == "pendulum" and settings.get("pendulum_pivot_m") is not None:
         pivot = settings["pendulum_pivot_m"]

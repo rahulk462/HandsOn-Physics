@@ -266,7 +266,7 @@ The app sends a `config` message on connect and whenever a setting changes
   re-acquired near its last position if lost. It also starts manual tracking when no
   automatic detection exists. `null` means auto: the object that is moving most.
 - `target_bbox` optionally gives the selected object's box in the same pixel space as `target_px`.
-- `mode` (`free_fall`, `ramp`, `pendulum`, `collision`) and `mass_kg` drive the physics stage.
+- `mode` (`free_fall`, `ramp`, `pendulum`, `collision`, `circular_motion`, `rotation`) and `mass_kg` drive the physics stage.
 - Optional tracking keys can ride along: `detector`, `colors`, `min_area`, `mediapipe_labels`,
   `mediapipe_score`, `max_distance`, `max_missed`, `min_hits`.
 
@@ -316,6 +316,7 @@ Optional physics config fields are:
 | `ramp_angle_deg` | Plane angle relative to +X. If absent, inferred from the recent straight track after at least 3 cm of horizontal travel. |
 | `sliding_body` | Set `true` only for a sliding body; enables estimated kinetic friction coefficient and thermal loss. A rolling ball's unmeasured rotational energy must not be labeled heat. |
 | `pendulum_pivot_m` | `{ "x": ..., "y": ... }` in world metres. If absent, estimated from a curved trajectory once enough arc is visible. |
+| `rolling_shape` | Rotation mode: `hoop`, `cylinder` (default), `sphere` or `shell`. Sets I/mR², which gives the rolling body's spin energy and the `inertia_factor` the app predicts with. |
 | `collision_masses_kg` | Two positive masses, ordered by ascending tracked object ID. Defaults to `mass_kg` for each body. |
 
 Gravity and geometry-based components are model-derived. The `net` force is
