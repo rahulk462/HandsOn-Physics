@@ -7,6 +7,7 @@ import '../../core/config/app_config.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../experiments/catalog.dart';
 import '../../models/experiment_mode.dart';
 import '../../services/network/physics_socket.dart';
 import '../../services/network/recorded_analysis.dart';
@@ -298,11 +299,16 @@ class _TopBar extends ConsumerWidget {
     WidgetRef ref,
     ExperimentMode current,
   ) async {
+    // Scroll-controlled and scrollable: all eleven experiments are taller
+    // than the default half-screen sheet, so later ones were cut off.
     final picked = await showModalBottomSheet<ExperimentMode>(
       context: context,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.md),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -310,7 +316,7 @@ class _TopBar extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpace.xl,
-                  0,
+                  AppSpace.md,
                   AppSpace.xl,
                   AppSpace.sm,
                 ),
@@ -319,26 +325,52 @@ class _TopBar extends ConsumerWidget {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-              for (final m in ExperimentMode.values)
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.xl,
-                  ),
-                  title: Text(m.label, style: AppType.bodyStrong),
-                  trailing: m == current ? const Icon(AppIcons.check) : null,
-                  selected: m == current,
-                  onTap: () => Navigator.of(context).pop(m),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.only(bottom: AppSpace.md),
+                  children: [
+                    for (final m in ExperimentMode.values)
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.xl,
+                        ),
+                        title: Text(m.label, style: AppType.bodyStrong),
+                        trailing: m == current
+                            ? const Icon(AppIcons.check)
+                            : null,
+                        selected: m == current,
+                        onTap: () => Navigator.of(context).pop(m),
+                      ),
+                  ],
                 ),
+              ),
             ],
           ),
         ),
       ),
     );
-    if (picked != null && picked != current) {
+    if (picked == null || picked == current || !context.mounted) return;
+    if (needsNewSetup(from: current, to: picked)) {
+      // Sound, waves and optics have their own screen, and a switch to or
+      // from a two-object experiment needs the other object selected. Stop
+      // first, so the backend is never sent a mode it can't track.
+      await ref.read(sessionProvider.notifier).stop();
+      if (!context.mounted) return;
       ref.read(experimentSettingsProvider.notifier).setMode(picked);
+      context.go(Routes.start(picked));
+      return;
     }
+    ref.read(experimentSettingsProvider.notifier).setMode(picked);
   }
 }
+
+/// Whether switching experiments mid-session has to leave the live tracker:
+/// [to] has its own lab screen, or the number of tracked objects changes.
+bool needsNewSetup({
+  required ExperimentMode from,
+  required ExperimentMode to,
+}) => experimentFor(to).lab != null || from.twoObjects != to.twoObjects;
 
 /// How the connection to the backend is doing. Neutral on purpose: colour
 /// on this screen means physics.

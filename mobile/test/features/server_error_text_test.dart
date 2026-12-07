@@ -23,4 +23,13 @@ void main() {
       'Same error on 37 frames in a row. Backend version 209bcec.',
     );
   });
+
+  test('an older backend that lacks the mode says so plainly', () {
+    const error = ErrorMessage(
+      "bad config: mode must be one of ('free_fall', 'ramp', 'pendulum', 'collision')",
+    );
+    expect(error.rejectsMode, isTrue);
+    expect(describeServerError(error), contains('older version'));
+    expect(describeServerError(error), contains('Settings'));
+  });
 }

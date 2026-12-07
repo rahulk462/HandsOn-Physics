@@ -3,8 +3,11 @@
 #
 # Deploy once: render.com > New > Blueprint > pick this repo. Render builds
 # backend/Dockerfile and redeploys on every push to main. The app's default
-# address (mobile/lib/core/config/app_config.dart) points at the URL below;
-# if Render gives the service a different one, update it there.
+# address (mobile/lib/core/config/app_config.dart) is the original team's
+# service below, which runs an older backend without the newer experiments.
+# Point the web app at your own service by setting the GitHub repository
+# variable BACKEND_URL to wss://<your-service>.onrender.com/ws/frames; the
+# Pages workflow builds with it.
 #
 #   wss://handson-physics-backend.onrender.com/ws/frames
 #
