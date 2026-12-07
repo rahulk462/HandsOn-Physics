@@ -4,7 +4,7 @@ import 'package:flutter/scheduler.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../models/experiment_mode.dart';
 import 'experiment_preview.dart';
-import 'investigation.dart';
+import '../../../experiments/catalog.dart';
 import 'laboratory_diagram.dart';
 import 'preview_physics.dart';
 
@@ -66,7 +66,7 @@ class _LaboratoryExhibitState extends State<LaboratoryExhibit>
 
   @override
   Widget build(BuildContext context) {
-    final item = Investigation.forMode(widget.mode);
+    final item = experimentFor(widget.mode);
     final sample = PreviewPhysics.sample(widget.mode, time);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -353,7 +353,7 @@ class _LaboratoryExhibitState extends State<LaboratoryExhibit>
 
 class _Equation extends StatelessWidget {
   const _Equation(this.item);
-  final Investigation item;
+  final Experiment item;
   @override
   Widget build(BuildContext context) {
     final style = AppType.title.copyWith(color: AppColors.vellum, fontSize: 22);

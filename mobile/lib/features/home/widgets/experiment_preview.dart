@@ -1,6 +1,7 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../experiments/catalog.dart';
 import '../../../models/experiment_mode.dart';
 import '../../../models/physics_state.dart';
 import '../../experiment/widgets/vector_overlay.dart';
@@ -30,12 +31,7 @@ class ExperimentPreview extends StatefulWidget {
   final bool showGrid;
 
   /// A moment in each loop that shows every arrow clearly.
-  static double stillTime(ExperimentMode mode) => switch (mode) {
-    ExperimentMode.ramp => 0.42,
-    ExperimentMode.freeFall => 0.3,
-    ExperimentMode.pendulum => 0.18,
-    ExperimentMode.collision => 0.3,
-  };
+  static double stillTime(ExperimentMode mode) => experimentFor(mode).stillTime;
 
   @override
   State<ExperimentPreview> createState() => _ExperimentPreviewState();

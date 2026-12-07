@@ -1,7 +1,5 @@
 import 'dart:math' as math;
 
-import '../models/experiment_mode.dart';
-import '../models/physics_state.dart';
 import 'telemetry_buffer.dart';
 
 /// Standard gravity, the same value the backend uses.
@@ -9,7 +7,7 @@ const double standardGravity = 9.81;
 
 /// One measured quantity next to what the textbook model predicts for it.
 ///
-/// Worked out on the phone from what the backend already sends, so a
+/// Worked out in the browser from what the backend already sends, so a
 /// student sees straight away whether the run agrees with theory.
 class TheoryCheck {
   const TheoryCheck({
@@ -44,74 +42,6 @@ class TheoryCheck {
     final m = measured, p = predicted;
     if (m == null || p == null || p == 0) return null;
     return (m - p).abs() / p.abs() * 100;
-  }
-}
-
-/// Compares the latest run with the model for [mode].
-///
-/// Accelerations are averaged over the moving part of the run in [samples],
-/// because a single frame is noisy and the object spends time at rest.
-TheoryCheck theoryCheck({
-  required ExperimentMode mode,
-  required bool slidingBody,
-  required PhysicsState? latest,
-  required Iterable<TelemetrySample> samples,
-}) {
-  final extras = latest?.extras ?? const <String, double>{};
-  switch (mode) {
-    case ExperimentMode.freeFall:
-      return TheoryCheck(
-        symbol: 'a',
-        quantity: 'Acceleration while falling',
-        model: 'a = g',
-        unit: 'm/s²',
-        spokenUnit: 'metres per second squared',
-        measured: fallingAcceleration(samples),
-        predicted: standardGravity,
-        waitingFor: 'Drop the object to measure it.',
-      );
-    case ExperimentMode.ramp:
-      final angle = extras['angle_deg']?.abs();
-      // A solid ball puts 2/7 of its energy into spinning, so it speeds up
-      // at only 5/7 of a frictionless block's rate.
-      final factor = slidingBody ? 1.0 : 5 / 7;
-      return TheoryCheck(
-        symbol: 'a',
-        quantity: 'Acceleration along the ramp',
-        model: slidingBody ? 'a = g sin θ' : 'a = 5/7 g sin θ',
-        unit: 'm/s²',
-        spokenUnit: 'metres per second squared',
-        measured: alongPathAcceleration(samples),
-        predicted: angle == null
-            ? null
-            : factor * standardGravity * math.sin(angle * math.pi / 180),
-        waitingFor: 'Let the object run down the ramp.',
-      );
-    case ExperimentMode.pendulum:
-      final length = extras['length_m'];
-      return TheoryCheck(
-        symbol: 'T',
-        quantity: 'Period of one swing',
-        model: 'T = 2π √(L / g)',
-        unit: 's',
-        spokenUnit: 'seconds',
-        measured: swingPeriod(samples),
-        predicted: length == null || length <= 0
-            ? null
-            : 2 * math.pi * math.sqrt(length / standardGravity),
-        waitingFor: 'Let it swing back and forth twice.',
-      );
-    case ExperimentMode.collision:
-      return TheoryCheck(
-        symbol: 'p',
-        quantity: 'Total momentum after impact',
-        model: 'p after = p before',
-        unit: 'kg m/s',
-        spokenUnit: 'kilogram metres per second',
-        measured: extras['momentum_after'],
-        predicted: extras['momentum_before'],
-        waitingFor: 'Roll one object into the other.',
-      );
   }
 }
 

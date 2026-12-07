@@ -8,7 +8,7 @@ import '../../core/theme/tokens.dart';
 import '../../state/experiment_settings.dart';
 import '../../core/theme/app_icons.dart';
 import '../learn/lesson.dart';
-import 'widgets/investigation.dart';
+import '../../experiments/catalog.dart';
 import 'widgets/investigation_index.dart';
 import 'widgets/laboratory_exhibit.dart';
 
@@ -17,7 +17,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(experimentSettingsProvider);
-    final item = Investigation.forMode(settings.mode);
+    final item = experimentFor(settings.mode);
     return Theme(
       data: AppTheme.dark(),
       child: Scaffold(
@@ -103,7 +103,7 @@ class HomeScreen extends ConsumerWidget {
                       ),
                       const SizedBox(width: 12),
                       Text(
-                        '${item.number} / 04',
+                        '${item.number} / ${experiments.length.toString().padLeft(2, '0')}',
                         style: AppType.readoutSmall.copyWith(
                           color: AppColors.inkMutedDark,
                         ),

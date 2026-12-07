@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/tokens.dart';
+import '../../../experiments/catalog.dart';
 import '../../../models/experiment_mode.dart';
 import '../../../models/session_config.dart';
 import '../../../models/vec2.dart';
@@ -48,7 +49,7 @@ class PreviewScene extends StatelessWidget {
           mode: mode,
           // Only the collision scene moves; elsewhere pin t so the painter
           // can skip repaints.
-          t: mode == ExperimentMode.collision ? t : 0,
+          t: experimentFor(mode).twoObjects ? t : 0,
           frameSize: frameSize,
           showGrid: showGrid,
         ),

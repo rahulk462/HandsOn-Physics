@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/tokens.dart';
+import '../../../experiments/catalog.dart';
 import '../../../models/experiment_mode.dart';
 import '../../../models/physics_state.dart';
 import '../../../models/vec2.dart';
@@ -28,7 +29,8 @@ class LaboratoryDiagram extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final collision = mode == ExperimentMode.collision;
+    final experiment = experimentFor(mode);
+    final collision = experiment.twoObjects;
     final scale = math.min(
       (size.width - 64) / (collision ? 1.3 : .86),
       (size.height - 100) / .65,
@@ -64,12 +66,7 @@ class LaboratoryDiagram extends CustomPainter {
       }
     }
     final trajectory = Path();
-    final endTime = switch (mode) {
-      ExperimentMode.freeFall => .54,
-      ExperimentMode.ramp => .66,
-      ExperimentMode.pendulum => 1.4,
-      ExperimentMode.collision => .58,
-    };
+    final endTime = experiment.trajectoryEnd;
     for (var i = 0; i <= 100; i++) {
       final p = point(PreviewPhysics.sample(mode, endTime * i / 100).position!);
       if (i == 0) {
