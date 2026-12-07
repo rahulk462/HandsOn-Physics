@@ -5,7 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/routing/router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/logging/debug_log.dart';
+import '../../services/camera/video_file_source.dart';
 import '../../state/experiment_settings.dart';
+import '../../state/video_input.dart';
 import '../../core/theme/app_icons.dart';
 import '../learn/lesson.dart';
 import 'widgets/investigation.dart';
@@ -130,11 +133,27 @@ class HomeScreen extends ConsumerWidget {
                     icon: const Icon(AppIcons.arrowRight, size: 18),
                     label: const Text('New to vectors? Start with the basics'),
                   ),
+                  if (canOpenVideoFiles)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        foregroundColor: AppColors.instrumentAccentDark,
+                        padding: EdgeInsets.zero,
+                        textStyle: AppType.label,
+                      ),
+                      onPressed: () => _openVideo(context, ref),
+                      icon: const Icon(AppIcons.uploadSimple, size: 18),
+                      label: const Text('Analyze a recorded video instead'),
+                    ),
                 ],
               );
               final exhibit = LaboratoryExhibit(
                 mode: settings.mode,
-                onStart: () => context.push(Routes.calibrate),
+                onStart: () async {
+                  // A video opened earlier gives way to the camera.
+                  await ref.read(videoInputProvider.notifier).close();
+                  if (context.mounted) await context.push(Routes.calibrate);
+                },
                 onLearn: () => context.push(
                   Routes.lesson(Lesson.forMode(settings.mode).id),
                 ),
@@ -217,6 +236,24 @@ class HomeScreen extends ConsumerWidget {
             },
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Opens a video in place of the camera, then goes to setup with it.
+Future<void> _openVideo(BuildContext context, WidgetRef ref) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    final opened = await ref.read(videoInputProvider.notifier).open();
+    if (opened && context.mounted) await context.push(Routes.calibrate);
+  } on VideoFileException catch (error) {
+    messenger?.showSnackBar(SnackBar(content: Text(error.message)));
+  } catch (error, stack) {
+    log.e('Opening a video failed', error, stack);
+    messenger?.showSnackBar(
+      const SnackBar(
+        content: Text("Couldn't open that video. Try another file."),
       ),
     );
   }

@@ -18,9 +18,11 @@ FORGET_AFTER_S = 0.5
 # Free fall bounds its history by time (0.35 s), not by count. Seven samples
 # at 30 fps span only 0.2 s, too short for the acceleration uncertainty gate
 # once the tracker jitters by a pixel or two, so most of a drop would show no
-# acceleration. Twenty-four also covers that same time window at 60 fps;
-# the 0.35 s cutoff still excludes older positions.
-FREE_FALL_MAX_SAMPLES = 24
+# acceleration. The count only has to be high enough never to cut the
+# window short: 128 covers 0.35 s up to about 360 fps, so a 240 fps slow
+# motion video gets the same time window as a live camera. The 0.35 s cutoff
+# still excludes older positions, so 30 and 60 fps are unchanged.
+FREE_FALL_MAX_SAMPLES = 128
 
 
 class PhysicsSession:

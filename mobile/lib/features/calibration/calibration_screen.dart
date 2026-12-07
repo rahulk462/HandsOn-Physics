@@ -12,9 +12,12 @@ import '../../models/experiment_mode.dart';
 import '../../models/session_config.dart';
 import '../../models/vec2.dart';
 import '../../services/camera/frame_source.dart';
+import '../../services/camera/video_file_source.dart';
 import '../../state/calibration_controller.dart';
 import '../../state/experiment_settings.dart';
 import '../../state/session_controller.dart';
+import '../../state/video_input.dart';
+import '../video/video_widgets.dart';
 import 'mass_steps.dart';
 import 'widgets/calibration_stage.dart';
 import 'widgets/measurement_chrome.dart';
@@ -248,27 +251,37 @@ class _Stage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final frame = frameSize;
+    final video = activeVideo(camera);
     final Widget content;
     if (error != null) {
       content = _CameraMessage(
-        text: 'The camera did not start. $error',
+        text: video != null
+            ? 'The video did not open. $error'
+            : 'The camera did not start. $error',
         action: 'Try again',
         onAction: onRetry,
       );
     } else if (frame == null) {
-      content = const _CameraMessage(
-        text: 'Starting camera. If asked, allow camera access.',
+      content = _CameraMessage(
+        text: video != null
+            ? 'Opening the video.'
+            : 'Starting camera. If asked, allow camera access.',
       );
     } else {
       content = CalibrationStage(
         frameSize: frame,
-        fit: BoxFit.cover,
+        // A video shows whole, since the motion may run to its edges.
+        fit: video != null ? BoxFit.contain : BoxFit.cover,
         background: camera.buildPreview(context),
       );
     }
 
-    return AspectRatio(
-      aspectRatio: 4 / 3,
+    final picture = AspectRatio(
+      // A video keeps its own shape, so a portrait clip is not shrunk into
+      // a landscape box.
+      aspectRatio: video != null && frame != null
+          ? frame.width / frame.height
+          : 4 / 3,
       child: Column(
         children: [
           CameraStatusStrip(frame: frame, unavailable: error != null),
@@ -280,6 +293,16 @@ class _Stage extends ConsumerWidget {
           ),
         ],
       ),
+    );
+    if (video == null || frame == null) return picture;
+    // The controls take the full width, under a picture that may be narrow.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Flexible(child: Center(child: picture)),
+        VideoControls(video: video),
+      ],
     );
   }
 }
@@ -395,7 +418,9 @@ class _Steps extends ConsumerWidget {
     final collision =
         ref.watch(experimentSettingsProvider.select((s) => s.mode)) ==
         ExperimentMode.collision;
-    final total = (surfaces == null ? 3 : 4) + (collision ? 1 : 0);
+    final fromVideo = ref.watch(videoInputProvider) != null;
+    final total =
+        (surfaces == null ? 3 : 4) + (collision ? 1 : 0) + (fromVideo ? 1 : 0);
     var number = 0;
 
     return Padding(
@@ -448,6 +473,17 @@ class _Steps extends ConsumerWidget {
               ],
             ),
           ),
+          if (fromVideo)
+            _Step(
+              number: ++number,
+              total: total,
+              title: 'Set the video speed',
+              body:
+                  'Slow motion stretches time. Say how the clip was filmed '
+                  'so speeds and accelerations come out in real time.',
+              done: true,
+              footer: const VideoTimingPanel(),
+            ),
           if (surfaces != null)
             _SurfaceStep(
               number: ++number,
