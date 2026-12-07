@@ -103,9 +103,7 @@ class WorkspaceFooter extends ConsumerWidget {
             style: AppType.label.copyWith(color: AppColors.vellum),
           ),
           Text(
-            c.surface != null
-                ? 'AR surface calibration'
-                : c.pxPerM == null
+            c.pxPerM == null
                 ? 'Scale not established'
                 : '${c.pxPerM!.toStringAsFixed(1)} px/m',
             style: AppType.readoutSmall.copyWith(color: AppColors.inkMutedDark),

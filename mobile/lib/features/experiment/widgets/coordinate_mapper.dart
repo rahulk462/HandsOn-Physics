@@ -93,7 +93,7 @@ class CoordinateMapper {
   static Offset worldToScreenDirection(Vec2 world) => Offset(world.x, -world.y);
 
   /// Unit screen direction of [world], following [axes] when the backend
-  /// sent them (a tilted surface, or the camera pose on iOS). The mapper only
+  /// sent them (a tilted surface). The mapper only
   /// scales uniformly, so a frame-pixel direction is also a screen direction.
   static Offset screenDirection(Vec2 world, ScreenAxes? axes) {
     final projected = axes?.project(world);

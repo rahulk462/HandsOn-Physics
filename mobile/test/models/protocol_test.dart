@@ -2,12 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hands_on_physics/models/calibration.dart';
-import 'package:hands_on_physics/models/camera_pose.dart';
 import 'package:hands_on_physics/models/experiment_mode.dart';
 import 'package:hands_on_physics/models/physics_state.dart';
 import 'package:hands_on_physics/models/session_config.dart';
 import 'package:hands_on_physics/models/vec2.dart';
-import 'package:hands_on_physics/models/vec3.dart';
 
 /// These tests pin the wire format described in docs/protocol.md.
 /// If one fails after a protocol change, update the doc and Dev 4 too.
@@ -292,7 +290,6 @@ void main() {
         'second_target_px': null,
         'second_target_bbox': null,
         'frame_size': {'w': 320, 'h': 240},
-        'ar_plane': null,
         'sliding_body': false,
       });
     });
@@ -312,35 +309,6 @@ void main() {
       );
       expect(sliding.toJson()['sliding_body'], isTrue);
       expect(pendulum.toJson().containsKey('sliding_body'), isFalse);
-    });
-
-    test('sends the planes ARKit found, with the AR surface only', () {
-      const floor = ArSurface(
-        point: [0, -0.5, -1],
-        normal: [0, 1, 0],
-        id: 'floor',
-      );
-      const board = ArSurface(point: [0, 0, -1], normal: [0, 0, 1]);
-      final json = const SessionConfig(
-        mode: ExperimentMode.ramp,
-        massKg: 0.1,
-        frameSize: FrameSize(320, 240),
-        surface: board,
-        arSurfaces: [floor],
-      ).toJson();
-      expect(json['ar_surfaces'], [
-        {
-          'id': 'floor',
-          'point': [0, -0.5, -1],
-          'normal': [0, 1, 0],
-        },
-      ]);
-      const none = SessionConfig(
-        mode: ExperimentMode.ramp,
-        massKg: 0.1,
-        frameSize: FrameSize(320, 240),
-      );
-      expect(none.toJson().containsKey('ar_surfaces'), isFalse);
     });
 
     test('uncalibrated fields are sent as null', () {
@@ -393,75 +361,7 @@ void main() {
     });
   });
 
-  group('ARKit pose', () {
-    const pose = CameraPose(
-      fx: 250,
-      fy: 250,
-      cx: 160,
-      cy: 213.5,
-      cameraToWorld: [1, 0, 0, 0.1, 0, 1, 0, 0.2, 0, 0, 1, 0.8, 0, 0, 0, 1],
-    );
-
-    test('frame metadata carries intrinsics and the camera transform', () {
-      final json = jsonDecode(
-        const FrameMetadata(frameId: 3, timestamp: 1.5, pose: pose).encode(),
-      ) as Map<String, dynamic>;
-      expect(json['frame_id'], 3);
-      expect(json['intrinsics'], {
-        'fx': 250.0,
-        'fy': 250.0,
-        'cx': 160.0,
-        'cy': 213.5,
-      });
-      expect(json['camera_to_world'], hasLength(16));
-      expect(json['camera_to_world'][3], 0.1);
-    });
-
-    test('frame metadata without a pose stays as before', () {
-      final json = jsonDecode(
-        const FrameMetadata(frameId: 3, timestamp: 1.5).encode(),
-      );
-      expect(json, {'frame_id': 3, 'timestamp': 1.5});
-    });
-
-    test('pose parses from the platform channel', () {
-      final parsed = CameraPose.fromMap({
-        'intrinsics': [250, 251, 160, 213.5],
-        'camera_to_world': pose.cameraToWorld,
-      });
-      expect(parsed.fy, 251);
-      expect(parsed.cameraToWorld[11], 0.8);
-    });
-
-    test('config sends the surface as ar_plane', () {
-      const surface = ArSurface(
-        point: [0, 0, -1],
-        normal: [0, 0, 1],
-        vertical: true,
-      );
-      final config = SessionConfig(
-        mode: ExperimentMode.ramp,
-        massKg: 0.1,
-        frameSize: const FrameSize(320, 427),
-        surface: surface.withOffset(0.02),
-      );
-      expect(config.toJson()['ar_plane'], {
-        'point': [0.0, 0.0, -1.0],
-        'normal': [0.0, 0.0, 1.0],
-        'offset_m': 0.02,
-      });
-    });
-
-    test('a calibration with a surface is metric without a ruler', () {
-      const calibration = Calibration(
-        surface: ArSurface(point: [0, 0, 0], normal: [0, 1, 0]),
-      );
-      expect(calibration.hasScale, isFalse);
-      expect(calibration.isMetric, isTrue);
-      expect(calibration.clearTarget().surface, isNotNull);
-      expect(calibration.clearSurface().surface, isNull);
-    });
-
+  group('Screen axes', () {
     test('state and frame reports parse screen axes', () {
       final state = (ServerMessage.parse('''
             {"type": "state", "frame_id": 1, "timestamp": 0.1, "tracked": true,
@@ -487,67 +387,5 @@ void main() {
         ''') as StateMessage).state;
     expect(state.pivotPixel, const Vec2(12.5, -4));
     expect(state.toJson()['pivot_pixel'], {'x': 12.5, 'y': -4.0});
-  });
-
-  group('3D vectors', () {
-    test('a state message parses the ARKit world fields', () {
-      final state = (ServerMessage.parse('''
-            {"type": "state", "frame_id": 4, "timestamp": 0.4, "tracked": true,
-             "pixel": {"x": 10, "y": 20},
-             "position_3d": {"x": 0.12, "y": 0.8, "z": -0.45},
-             "velocity_3d": {"x": 0.5, "y": 0, "z": -0.1},
-             "acceleration_3d": {"x": 0, "y": -9.81, "z": 0},
-             "forces_3d": [
-               {"name": "gravity", "x": 0, "y": -0.981, "z": 0},
-               {"name": "bad", "x": 1},
-               {"x": 1, "y": 2, "z": 3}
-             ]}
-          ''') as StateMessage).state;
-      expect(state.position3d, const Vec3(0.12, 0.8, -0.45));
-      expect(state.velocity3d, const Vec3(0.5, 0, -0.1));
-      expect(state.acceleration3d!.y, -9.81);
-      expect(state.forces3d, hasLength(1), reason: 'malformed forces drop');
-      expect(state.forces3d.single.name, 'gravity');
-      expect(state.forces3d.single.vector, const Vec3(0, -0.981, 0));
-    });
-
-    test('without an ar_plane the 3D fields are absent', () {
-      final state = (ServerMessage.parse(
-        '{"type": "state", "frame_id": 1, "timestamp": 0, "tracked": true}',
-      ) as StateMessage).state;
-      expect(state.position3d, isNull);
-      expect(state.velocity3d, isNull);
-      expect(state.forces3d, isEmpty);
-      expect(state.toJson().keys, isNot(contains('position_3d')));
-    });
-
-    test('3D fields round-trip through toJson', () {
-      const state = PhysicsState(
-        frameId: 2,
-        t: 0.2,
-        tracked: true,
-        position3d: Vec3(1, 2, 3),
-        velocity3d: Vec3(0, 1, 0),
-        acceleration3d: Vec3(0, 0, -1),
-        forces3d: [ForceVector3('normal', Vec3(0, 0.5, 0))],
-      );
-      final back = PhysicsState.fromJson(
-        jsonDecode(jsonEncode(state.toJson())) as Map<String, dynamic>,
-      );
-      expect(back.position3d, state.position3d);
-      expect(back.velocity3d, state.velocity3d);
-      expect(back.acceleration3d, state.acceleration3d);
-      expect(back.forces3d.single.name, 'normal');
-      expect(back.forces3d.single.vector, const Vec3(0, 0.5, 0));
-    });
-
-    test('a frame report carries the target position in 3D', () {
-      final ack = ServerMessage.parse('''
-            {"type": "frame", "frame_id": 5, "timestamp": 0.5, "tracked": true,
-             "objects": [{"id": 1, "target": true, "pixel": {"x": 5, "y": 6},
-               "position_3d": {"x": 0.1, "y": 0.2, "z": 0.3}}]}
-          ''') as FrameAckMessage;
-      expect(ack.target!.position3d, const Vec3(0.1, 0.2, 0.3));
-    });
   });
 }

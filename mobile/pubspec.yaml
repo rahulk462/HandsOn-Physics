@@ -7,7 +7,6 @@ environment:
   sdk: ^3.13.5
 
 dependencies:
-  camera: ^0.12.1
   fl_chart: ^1.2.0
   flutter:
     sdk: flutter

@@ -359,6 +359,9 @@ gave the same error.
   object stands out; the selected object keeps its `id` through misses and
   re-acquisition; `state` keeps velocity through gaps up to 0.5 s instead of
   restarting after one missed frame. No wire changes.
+- **v0.3, browser only**: the app is now a web app only and no longer
+  sends `intrinsics`, `camera_to_world`, `ar_plane` or `ar_surfaces`, so it
+  gets no `*_3d` fields. The backend still accepts them. No wire changes.
 - **v0.3, later**: crash errors carry an `error` object (`kind`, `detail`,
   `where`, `server`) and `/health` reports `commit`. Both are additions.
 - **v0.3**: iOS ARKit support. Frame metadata may carry `intrinsics` and

@@ -1,4 +1,3 @@
-import 'camera_pose.dart';
 import 'physics_state.dart';
 import 'session_config.dart';
 import 'vec2.dart';
@@ -36,9 +35,7 @@ class ObjectSelection {
 /// The result of the calibration screen, all in frame pixels.
 ///
 /// The user drags a line over a ruler of known length ([rulerLengthM]), which
-/// gives the pixel-to-metre scale, and taps the object to track. On iOS the
-/// user can instead pick the AR [surface] the object moves on, which gives
-/// real 3D positions and keeps working while the phone moves. A collision
+/// gives the pixel-to-metre scale, and taps the object to track. A collision
 /// also marks the [second] object.
 class Calibration {
   const Calibration({
@@ -51,7 +48,6 @@ class Calibration {
     this.selectionPending = false,
     this.selectionConfirmed = false,
     this.selectionError,
-    this.surface,
     this.second,
     this.secondError,
   });
@@ -65,7 +61,6 @@ class Calibration {
   final bool selectionPending;
   final bool selectionConfirmed;
   final String? selectionError;
-  final ArSurface? surface;
   final ObjectSelection? second;
   final String? secondError;
 
@@ -83,8 +78,8 @@ class Calibration {
 
   bool get hasScale => pxPerM != null;
 
-  /// Whether positions can be measured in metres, by either method.
-  bool get isMetric => hasScale || surface != null;
+  /// Whether positions can be measured in metres.
+  bool get isMetric => hasScale;
 
   Calibration copyWith({
     Vec2? rulerStart,
@@ -96,7 +91,6 @@ class Calibration {
     bool? selectionPending,
     bool? selectionConfirmed,
     String? selectionError,
-    ArSurface? surface,
   }) => Calibration(
     rulerStart: rulerStart ?? this.rulerStart,
     rulerEnd: rulerEnd ?? this.rulerEnd,
@@ -107,7 +101,6 @@ class Calibration {
     selectionPending: selectionPending ?? this.selectionPending,
     selectionConfirmed: selectionConfirmed ?? this.selectionConfirmed,
     selectionError: selectionError ?? this.selectionError,
-    surface: surface ?? this.surface,
     second: second,
     secondError: secondError,
   );
@@ -124,7 +117,6 @@ class Calibration {
         selectionPending: selectionPending,
         selectionConfirmed: selectionConfirmed,
         selectionError: selectionError,
-        surface: surface,
         second: selection,
         secondError: error,
       );
@@ -134,20 +126,5 @@ class Calibration {
     rulerStart: rulerStart,
     rulerEnd: rulerEnd,
     rulerLengthM: rulerLengthM,
-    surface: surface,
-  );
-
-  Calibration clearSurface() => Calibration(
-    rulerStart: rulerStart,
-    rulerEnd: rulerEnd,
-    rulerLengthM: rulerLengthM,
-    target: target,
-    targetBbox: targetBbox,
-    selectionFrame: selectionFrame,
-    selectionPending: selectionPending,
-    selectionConfirmed: selectionConfirmed,
-    selectionError: selectionError,
-    second: second,
-    secondError: secondError,
   );
 }

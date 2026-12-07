@@ -1,15 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hands_on_physics/models/ar_vectors.dart';
-import 'package:hands_on_physics/models/camera_pose.dart';
-import 'package:hands_on_physics/models/physics_state.dart';
 import 'package:hands_on_physics/models/session_config.dart';
-import 'package:hands_on_physics/models/vec2.dart';
-import 'package:hands_on_physics/models/vec3.dart';
 import 'package:hands_on_physics/services/camera/camera_or_test_video.dart';
 import 'package:hands_on_physics/services/camera/frame_source.dart';
 
-class _ArCamera implements FrameSource, SurfaceFinder, ArVectorDisplay {
+class _Camera implements FrameSource {
   @override
   String get name => 'fake camera';
 
@@ -36,67 +31,49 @@ class _ArCamera implements FrameSource, SurfaceFinder, ArVectorDisplay {
 
   @override
   Widget buildPreview(BuildContext context) => const SizedBox.expand();
+}
+
+class _PickableCamera extends _Camera implements CameraChooser {
+  String? picked;
 
   @override
-  bool get canFindSurfaces => running;
-
-  @override
-  Future<ArSurface?> findSurface(Vec2 framePixel) async =>
-      const ArSurface(point: [0, 0, -1], normal: [0, 0, 1], vertical: true);
-
-  @override
-  Future<List<ArSurface>> allSurfaces() async => const [
-    ArSurface(point: [0, -0.5, -1], normal: [0, 1, 0], id: 'floor'),
+  Future<List<CameraOption>> listCameras() async => const [
+    CameraOption('front', 'Front camera'),
+    CameraOption('back', 'Back camera'),
   ];
 
-  final List<ArVectorScene?> shown = [];
+  @override
+  String? get selectedCameraId => picked;
 
   @override
-  bool get canShowArVectors => running;
-
-  @override
-  Future<void> showArVectors(ArVectorScene? scene) async => shown.add(scene);
-
-  @override
-  final followedBox = ValueNotifier<PixelRect?>(null);
+  Future<void> selectCamera(String? id) async => picked = id;
 }
 
 void main() {
-  test('passes surface finding through from an AR camera', () async {
-    final source = CameraOrTestVideo(_ArCamera());
-    expect(source.canFindSurfaces, isFalse);
+  test('uses the camera when there is one', () async {
+    final camera = _Camera();
+    final source = CameraOrTestVideo(camera);
     await source.start();
-    expect(source.canFindSurfaces, isTrue);
-    final surface = await source.findSurface(const Vec2(160, 213));
-    expect(surface!.vertical, isTrue);
-    final planes = await source.allSurfaces();
-    expect(planes.single.id, 'floor');
+    expect(source.usingTestVideo, isFalse);
+    expect(camera.running, isTrue);
+    await source.stop();
+    expect(camera.running, isFalse);
   });
 
-  test('the test video finds no surfaces', () async {
-    final source = CameraOrTestVideo(_ArCamera()..hasCamera = false);
+  test('the test video stands in when there is no camera', () async {
+    final source = CameraOrTestVideo(_Camera()..hasCamera = false);
     await source.start();
     expect(source.usingTestVideo, isTrue);
-    expect(source.canFindSurfaces, isFalse);
-    expect(await source.findSurface(const Vec2(160, 120)), isNull);
-    expect(await source.allSurfaces(), isEmpty);
+    expect(source.isRunning, isTrue);
     await source.stop();
   });
 
-  test('passes 3D arrows through to an AR camera only', () async {
-    const scene = ArVectorScene(origin: Vec3.zero, arrows: [], haloArgb: 0);
-    final camera = _ArCamera();
-    final source = CameraOrTestVideo(camera);
-    await source.start();
-    expect(source.canShowArVectors, isTrue);
-    await source.showArVectors(scene);
-    await source.showArVectors(null);
-    expect(camera.shown, [scene, null]);
-
-    final video = CameraOrTestVideo(_ArCamera()..hasCamera = false);
-    await video.start();
-    expect(video.canShowArVectors, isFalse);
-    await video.showArVectors(scene);
-    await video.stop();
+  test('passes the camera picker through, when the camera has one', () async {
+    expect(CameraOrTestVideo(_Camera()).chooser, isNull);
+    final camera = _PickableCamera();
+    final chooser = CameraOrTestVideo(camera).chooser!;
+    expect(await chooser.listCameras(), hasLength(2));
+    await chooser.selectCamera('back');
+    expect(camera.picked, 'back');
   });
 }

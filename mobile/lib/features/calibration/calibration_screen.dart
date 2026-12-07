@@ -23,8 +23,7 @@ import 'widgets/calibration_stage.dart';
 import 'widgets/measurement_chrome.dart';
 
 /// Three steps before an experiment: set the scale with a ruler, mark the
-/// object, enter its mass. On iOS with ARKit there is a step before them:
-/// pick the real surface the object moves on, which replaces the ruler.
+/// object, enter its mass.
 ///
 /// The scale matters most. The backend measures motion in pixels and
 /// divides by pixels per metre to get metres, so a ruler line that is 10 %
@@ -118,11 +117,7 @@ class _CalibrationScreenState extends ConsumerState<CalibrationScreen> {
       onRetry: _startCamera,
       camera: _camera,
     );
-    final surfaces = switch (_camera) {
-      final SurfaceFinder f when _cameraFrame != null && f.canFindSurfaces => f,
-      _ => null,
-    };
-    final steps = _Steps(surfaces: surfaces, frameSize: _cameraFrame);
+    const steps = _Steps();
     final start = FilledButton(
       style: FilledButton.styleFrom(
         minimumSize: const Size(48, 56),
@@ -401,11 +396,7 @@ class _CameraMessage extends StatelessWidget {
 
 /// The numbered steps. Numbered because they are a real sequence.
 class _Steps extends ConsumerWidget {
-  const _Steps({this.surfaces, this.frameSize});
-
-  /// Set when the camera can find AR surfaces.
-  final SurfaceFinder? surfaces;
-  final FrameSize? frameSize;
+  const _Steps();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -413,14 +404,11 @@ class _Steps extends ConsumerWidget {
     final mass = ref.watch(experimentSettingsProvider.select((s) => s.massKg));
     final scheme = Theme.of(context).colorScheme;
     final scale = calibration.pxPerM;
-    final surfaces = this.surfaces;
-    final hasSurface = surfaces != null && calibration.surface != null;
     final collision =
         ref.watch(experimentSettingsProvider.select((s) => s.mode)) ==
         ExperimentMode.collision;
     final fromVideo = ref.watch(videoInputProvider) != null;
-    final total =
-        (surfaces == null ? 3 : 4) + (collision ? 1 : 0) + (fromVideo ? 1 : 0);
+    final total = 3 + (collision ? 1 : 0) + (fromVideo ? 1 : 0);
     var number = 0;
 
     return Padding(
@@ -484,45 +472,34 @@ class _Steps extends ConsumerWidget {
               done: true,
               footer: const VideoTimingPanel(),
             ),
-          if (surfaces != null)
-            _SurfaceStep(
-              number: ++number,
-              total: total,
-              finder: surfaces,
-              frameSize: frameSize!,
-            ),
           _Step(
             number: ++number,
             total: total,
             title: 'Set the scale',
-            body: hasSurface
-                ? 'Not needed while a surface is set. The surface measures '
-                      'depth and tilt, so it is more accurate.'
-                : 'Put a ruler in the picture, level with the experiment. '
-                      'Drag both ends of the line onto it.',
-            done: scale != null || hasSurface,
+            body:
+                'Put a ruler in the picture, level with the experiment. '
+                'Drag both ends of the line onto it.',
+            done: scale != null,
             trailing: _RulerLengthField(lengthM: calibration.rulerLengthM),
-            footer: hasSurface
-                ? const Text('AR surface sets the metric scale')
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      MeasurementValue(
-                        label: 'Image scale',
-                        value: scale?.toStringAsFixed(1) ?? 'Not set',
-                        unit: scale == null ? '' : 'px/m',
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        scale == null
-                            ? 'Place both ends to set the scale'
-                            : 'Verify endpoints A and B against a real ruler.',
-                        style: AppType.caption.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+            footer: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                MeasurementValue(
+                  label: 'Image scale',
+                  value: scale?.toStringAsFixed(1) ?? 'Not set',
+                  unit: scale == null ? '' : 'px/m',
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  scale == null
+                      ? 'Place both ends to set the scale'
+                      : 'Verify endpoints A and B against a real ruler.',
+                  style: AppType.caption.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
+                ),
+              ],
+            ),
           ),
           _Step(
             number: ++number,
@@ -678,98 +655,6 @@ class _SecondObjectStep extends ConsumerWidget {
                 ),
               ],
             ),
-    );
-  }
-}
-
-/// Finds the board or table the object moves on with an ARKit raycast
-/// through the middle of the picture. Positions are then measured on that
-/// surface in 3D, so the phone may move during the experiment.
-class _SurfaceStep extends ConsumerStatefulWidget {
-  const _SurfaceStep({
-    required this.number,
-    required this.total,
-    required this.finder,
-    required this.frameSize,
-  });
-
-  final int number;
-  final int total;
-  final SurfaceFinder finder;
-  final FrameSize frameSize;
-
-  @override
-  ConsumerState<_SurfaceStep> createState() => _SurfaceStepState();
-}
-
-class _SurfaceStepState extends ConsumerState<_SurfaceStep> {
-  bool _searching = false;
-  bool _missed = false;
-
-  Future<void> _find() async {
-    setState(() {
-      _searching = true;
-      _missed = false;
-    });
-    final centre = Vec2(
-      widget.frameSize.width / 2,
-      widget.frameSize.height / 2,
-    );
-    final surface = await widget.finder.findSurface(centre);
-    if (!mounted) return;
-    if (surface != null) {
-      HapticFeedback.selectionClick();
-      ref.read(calibrationProvider.notifier).setSurface(surface);
-    }
-    setState(() {
-      _searching = false;
-      _missed = surface == null;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final surface = ref.watch(calibrationProvider.select((c) => c.surface));
-    final mode = ref.watch(experimentSettingsProvider.select((s) => s.mode));
-    final scheme = Theme.of(context).colorScheme;
-    // Gravity lies in a vertical board, so its 2D physics is exact there.
-    final wantsBoard = mode != ExperimentMode.collision;
-
-    final String status;
-    if (_missed) {
-      status =
-          'No surface found there. Move the phone slowly so it can map the '
-          'scene, then try again.';
-    } else if (surface == null) {
-      status = 'No surface yet';
-    } else if (surface.vertical) {
-      status = 'Using a vertical board';
-    } else if (wantsBoard) {
-      status =
-          'Using a table top. For this experiment, the board behind it '
-          'gives better forces.';
-    } else {
-      status = 'Using a table top';
-    }
-
-    return _Step(
-      number: widget.number,
-      total: widget.total,
-      title: 'Find the surface',
-      body: wantsBoard
-          ? 'Aim the middle of the picture at a board behind the experiment, '
-                'parallel to the motion, then tap Find.'
-          : 'Aim the middle of the picture at the table the carts roll on, '
-                'then tap Find.',
-      done: surface != null,
-      trailing: TextButton(
-        onPressed: _searching ? null : _find,
-        child: Text(surface == null ? 'Find' : 'Find again'),
-      ),
-      footer: Text(
-        status,
-        style: AppType.readoutSmall.copyWith(color: scheme.onSurfaceVariant),
-      ),
     );
   }
 }
