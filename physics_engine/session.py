@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import replace
-from math import hypot, isfinite
+from math import cos, hypot, isfinite, sin
 
 from .contact import Body, ContactTracker, Surface, gravity_in_plane, plane_support, ramp_surface
-from .kinematics import KinematicsEngine, KinematicsResult, Vector2D
+from .kinematics import KinematicsEngine, KinematicsResult, Vector2D, fit_circle
 from .models import GRAVITY_MPS2, collision_metrics, motion_model
 
 
@@ -34,7 +35,7 @@ COLLISION_SPEED_MPS = 0.05
 # window, so they no longer blend in the approach.
 SETTLE_S = 0.25
 # Ramp-shaped modes: the angle comes from the direction of travel.
-RAMP_MODES = ("ramp", "energy")
+RAMP_MODES = ("ramp", "energy", "rotation")
 
 
 class EnergyRun:
@@ -88,6 +89,10 @@ class EnergyRun:
             })
         return energy, extras
 
+# Circular motion fits its centre to this much of the path, seconds. A turntable at
+# 33 rpm turns about once in 1.8 s; a quarter turn is enough for a fit.
+CIRCLE_PATH_S = 2.5
+
 
 class PhysicsSession:
     """One physics history per WebSocket connection and tracked object ID."""
@@ -100,6 +105,9 @@ class PhysicsSession:
         # doesn't move, so averaging steadies it, and a swing point where the fit fails
         # (too little arc in view) keeps the last one.
         self._pivots: dict[int, dict] = {}
+        # Circular motion: recent path of each object, and the centre fitted to it.
+        self._paths: dict[int, deque] = {}
+        self._centers: dict[int, dict] = {}
         self._last_seen: dict[int, float] = {}
         self._configuration: tuple | None = None
         self._calibration: tuple | None = None
@@ -113,6 +121,8 @@ class PhysicsSession:
         self.engines.clear()
         self.initial_energy.clear()
         self._pivots.clear()
+        self._paths.clear()
+        self._centers.clear()
         self._last_seen.clear()
         self._pre_collision = None
         self._last_collision = None
@@ -135,7 +145,7 @@ class PhysicsSession:
             raise ValueError("mass_kg must be positive and finite")
         configuration = (
             mode, mass, repr(settings.get("pendulum_pivot_m")),
-            settings.get("ramp_angle_deg"), settings.get("sliding_body"),
+            settings.get("ramp_angle_deg"), settings.get("sliding_body"), settings.get("rolling_shape"),
             repr(settings.get("collision_masses_kg")), settings.get("view"),
         )
         if self._configuration is not None and configuration != self._configuration:
@@ -165,6 +175,8 @@ class PhysicsSession:
             self.engines.pop(gone_id, None)
             self.initial_energy.pop(gone_id, None)
             self._pivots.pop(gone_id, None)
+            self._paths.pop(gone_id, None)
+            self._centers.pop(gone_id, None)
             self.contacts.forget(gone_id)
             del self._last_seen[gone_id]
         target = next((o for o in frame.get("objects", []) if o.get("target")), None)
@@ -259,6 +271,27 @@ class PhysicsSession:
                     )
                     results[int(target["id"])] = target_result
 
+        center = None
+        if mode == "circular_motion" and target_result.velocity_valid:
+            center = self._circle_center(int(target["id"]), timestamp, target_result.position_m)
+            if center is not None:
+                turning = self.engines[int(target["id"])].circular_velocity(
+                    Vector2D(float(center["x"]), float(center["y"]))
+                )
+                if turning is not None:
+                    velocity, omega = turning
+                    # The quadratic fit's acceleration is the average over its window, so it
+                    # points at the centre as seen from the middle of the window. Turn it on
+                    # by the angle travelled since then; its size is left as measured.
+                    lag = omega * (target_result.span_s or 0.0) / 2
+                    a = target_result.acceleration_mps2
+                    acceleration = Vector2D(a.x * cos(lag) - a.y * sin(lag), a.x * sin(lag) + a.y * cos(lag))
+                    target_result = replace(
+                        target_result, velocity_mps=velocity, speed_mps=velocity.magnitude,
+                        acceleration_mps2=acceleration,
+                    )
+                    results[int(target["id"])] = target_result
+
         if target_result.velocity_valid:
             state["velocity"] = _vec(target_result.velocity_mps)
             state["speed_mps"] = target_result.speed_mps
@@ -280,6 +313,8 @@ class PhysicsSession:
                 pivot_pixel = _pivot_pixel(target, pivot)
                 if pivot_pixel is not None:
                     state["pivot_pixel"] = pivot_pixel
+            if center is not None:
+                model_settings["circle_center_m"] = center
             energy_at_start = self.initial_energy.get(target_id)
             model = motion_model(
                 mode,
@@ -337,8 +372,9 @@ class PhysicsSession:
         settings: dict, plane: dict | None,
     ) -> dict[int, list[dict]] | None:
         """Normal forces on every tracked object from the surfaces and objects it rests
-        against (see contact.py), or None where contact doesn't apply (a pendulum hangs)."""
-        if mode == "pendulum":
+        against (see contact.py), or None where contact doesn't apply (a pendulum hangs).
+        Circular motion is filmed from above, where the table's push is out of the picture."""
+        if mode in ("pendulum", "circular_motion"):
             return None
         gravity = gravity_in_plane(plane, settings.get("view"))
         masses = _pair_masses(mode, settings, mass)
@@ -377,6 +413,19 @@ class PhysicsSession:
         if mode not in TWO_OBJECT_MODES:
             bodies = [b for b in bodies if any(o.get("target") and int(o["id"]) == b.id for o in frame.get("objects", []))]
         return self.contacts.update(bodies, surfaces, gravity)
+
+    def _circle_center(self, object_id: int, timestamp: float, position: Vector2D) -> dict | None:
+        """The centre of the circle the object travels on, fitted to its last few seconds
+        of path and averaged over fits like the pendulum's pivot. None until it has gone
+        at least a quarter of the way round."""
+        path = self._paths.setdefault(object_id, deque())
+        path.append((timestamp, position.x, position.y))
+        while path and timestamp - path[0][0] > CIRCLE_PATH_S:
+            path.popleft()
+        fit = fit_circle([(x, y) for _, x, y in path])
+        if fit is not None:
+            self._centers[object_id] = _blend_pivot(self._centers.get(object_id), fit[0])
+        return self._centers.get(object_id)
 
     def _update_collision(
         self, objects: list[dict], results: dict[int, KinematicsResult], mass: float, settings: dict,

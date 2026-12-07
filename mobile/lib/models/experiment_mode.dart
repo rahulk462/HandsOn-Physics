@@ -8,6 +8,8 @@ enum ExperimentMode {
   collision('collision', 'Collision', twoObjects: true),
   momentum('momentum', 'Momentum', twoObjects: true),
   energy('energy', 'Energy'),
+  circularMotion('circular_motion', 'Circular motion'),
+  rotation('rotation', 'Rolling race'),
   waves('waves', 'Standing waves'),
   sound('sound', 'Sound'),
   optics('optics', 'Lenses and mirrors');

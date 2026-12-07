@@ -28,7 +28,8 @@ DETECTORS = ("color", "motion", "mediapipe", "both")
 # to count as moving, and a rival must move twice as much as the current target to take over.
 AUTO_TARGET_WINDOW = 15
 AUTO_TARGET_MIN_MOTION = 10.0
-EXPERIMENT_MODES = ("free_fall", "ramp", "pendulum", "collision", "momentum", "energy")
+EXPERIMENT_MODES = ("free_fall", "ramp", "pendulum", "collision", "momentum", "energy", "circular_motion", "rotation")
+ROLLING_SHAPES = ("hoop", "cylinder", "sphere", "shell")
 # Modes that follow two selected objects (the target and second_target_px).
 TWO_OBJECT_MODES = ("collision", "momentum")
 # Settings the app sends in its config message (docs/protocol.md). The CV engine uses
@@ -89,6 +90,8 @@ def validated_session(current: dict, changes: dict) -> dict:
         raise ValueError("ramp_angle_deg must be between -90 and 90 degrees")
     if "sliding_body" in s and not isinstance(s["sliding_body"], bool):
         raise ValueError("sliding_body must be a boolean")
+    if s.get("rolling_shape") is not None and s["rolling_shape"] not in ROLLING_SHAPES:
+        raise ValueError(f"rolling_shape must be one of {ROLLING_SHAPES}")
     pivot = s.get("pendulum_pivot_m")
     if pivot is not None and (
         not isinstance(pivot, dict)
@@ -313,8 +316,9 @@ class TrackingPipeline:
 
     def _finds_edges(self) -> bool:
         """Look for edges the object rests on only where they can hold it up: a board seen
-        side-on, not a table seen from above, and not for a pendulum, which hangs."""
-        if self.spatial.mapping is None or self.session["mode"] == "pendulum":
+        side-on, not a table seen from above, and not for a pendulum, which hangs, or a
+        turntable, which is filmed from above."""
+        if self.spatial.mapping is None or self.session["mode"] in ("pendulum", "circular_motion"):
             return False
         if self.session.get("view") == "top":
             return False

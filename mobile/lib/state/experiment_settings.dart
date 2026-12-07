@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/config/app_config.dart';
 import '../core/logging/debug_log.dart';
 import '../models/experiment_mode.dart';
+import '../models/rolling_shape.dart';
 
 /// What the user has chosen for the current experiment: mode, mass, which
 /// vectors to draw, and which backend measures it.
@@ -12,6 +13,7 @@ class ExperimentSettings {
     this.massKg = AppConfig.defaultMassKg,
     this.secondMassKg = AppConfig.defaultMassKg,
     this.slidingBody = false,
+    this.rollingShape = RollingShape.cylinder,
     this.showVelocity = true,
     this.showAcceleration = true,
     this.showForces = true,
@@ -28,6 +30,9 @@ class ExperimentSettings {
   /// On the ramp: a block that slides (true) or a ball that rolls (false).
   /// Only a sliding block has a friction coefficient and heat to report.
   final bool slidingBody;
+
+  /// In the rolling race: which shape is rolling, for its I / (mR²).
+  final RollingShape rollingShape;
   final bool showVelocity;
   final bool showAcceleration;
   final bool showForces;
@@ -38,6 +43,7 @@ class ExperimentSettings {
     double? massKg,
     double? secondMassKg,
     bool? slidingBody,
+    RollingShape? rollingShape,
     bool? showVelocity,
     bool? showAcceleration,
     bool? showForces,
@@ -47,6 +53,7 @@ class ExperimentSettings {
     massKg: massKg ?? this.massKg,
     secondMassKg: secondMassKg ?? this.secondMassKg,
     slidingBody: slidingBody ?? this.slidingBody,
+    rollingShape: rollingShape ?? this.rollingShape,
     showVelocity: showVelocity ?? this.showVelocity,
     showAcceleration: showAcceleration ?? this.showAcceleration,
     showForces: showForces ?? this.showForces,
@@ -79,6 +86,12 @@ class ExperimentSettingsController extends Notifier<ExperimentSettings> {
     if (sliding == state.slidingBody) return;
     state = state.copyWith(slidingBody: sliding);
     log.i('Ramp body set to ${sliding ? 'sliding block' : 'rolling ball'}');
+  }
+
+  void setRollingShape(RollingShape shape) {
+    if (shape == state.rollingShape) return;
+    state = state.copyWith(rollingShape: shape);
+    log.i('Rolling shape set to ${shape.wireName}');
   }
 
   void toggleVelocity() {

@@ -169,7 +169,7 @@ TheoryCheck opticsCheck({double? objectCm, double? imageCm, double? focalCm}) =>
 
 const _lesson = Lesson(
   id: 'optics',
-  number: '09',
+  number: '11',
   mode: ExperimentMode.optics,
   title: 'Lenses and mirrors',
   summary:

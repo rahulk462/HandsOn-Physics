@@ -231,13 +231,22 @@ class ForceVector {
 
 /// Energy audit values in joules. Any of them may be missing.
 class EnergyState {
-  const EnergyState({this.kinetic, this.potential, this.thermal});
+  const EnergyState({
+    this.kinetic,
+    this.potential,
+    this.thermal,
+    this.rotational,
+  });
 
   final double? kinetic;
   final double? potential;
   final double? thermal;
 
-  double get total => (kinetic ?? 0) + (potential ?? 0) + (thermal ?? 0);
+  /// Spin energy, ½Iω², for a body rolling without slipping.
+  final double? rotational;
+
+  double get total =>
+      (kinetic ?? 0) + (potential ?? 0) + (thermal ?? 0) + (rotational ?? 0);
 
   static EnergyState? tryParse(Object? json) {
     if (json is! Map) return null;
@@ -246,6 +255,7 @@ class EnergyState {
       kinetic: read('kinetic'),
       potential: read('potential'),
       thermal: read('thermal'),
+      rotational: read('rotational'),
     );
   }
 
@@ -253,6 +263,7 @@ class EnergyState {
     'kinetic': ?kinetic,
     'potential': ?potential,
     'thermal': ?thermal,
+    'rotational': ?rotational,
   };
 }
 

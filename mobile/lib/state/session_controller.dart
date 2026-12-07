@@ -212,10 +212,11 @@ class SessionController extends Notifier<SessionState> {
       } else if (previous.mode != next.mode ||
           previous.massKg != next.massKg ||
           previous.secondMassKg != next.secondMassKg ||
-          previous.slidingBody != next.slidingBody) {
+          previous.slidingBody != next.slidingBody ||
+          previous.rollingShape != next.rollingShape) {
         _cancelRecording();
         telemetry.clear();
-        _sendConfig('mode, mass or ramp body changed');
+        _sendConfig('mode, mass, ramp body or rolling shape changed');
       }
     });
     ref.listen(calibrationProvider, (previous, next) {
@@ -1025,6 +1026,7 @@ class SessionController extends Notifier<SessionState> {
       debugTracking: const bool.fromEnvironment('TRACKING_DIAGNOSTICS'),
       initializationRequired: calibration.selectionFrame != null,
       slidingBody: settings.slidingBody,
+      rollingShape: settings.rollingShape,
       collisionMassesKg: settings.mode == ExperimentMode.momentum
           ? (settings.massKg, settings.secondMassKg)
           : null,

@@ -217,7 +217,10 @@ class LaboratoryDiagram extends CustomPainter {
         // Like the live overlay, which can't show normal forces in 2D.
         if (force.isNormal) continue;
         // Use projections instead of counting weight a second time.
-        if (mode == ExperimentMode.ramp && force.name == 'gravity') continue;
+        if ((mode == ExperimentMode.ramp || mode == ExperimentMode.rotation) &&
+            force.name == 'gravity') {
+          continue;
+        }
         // The illustrative contact model isolates the impact impulse.
         if (duringImpact && force.name == 'friction') continue;
         draw(force.vector, .08 * scale, AppColors.forceComponent);

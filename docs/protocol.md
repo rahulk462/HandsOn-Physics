@@ -79,7 +79,7 @@ changes a setting.
 
 | Field | Type | Notes |
 |---|---|---|
-| `mode` | string | `free_fall`, `ramp`, `pendulum`, `collision`, `momentum`, `energy`. The `waves`, `sound` and `optics` experiments never connect: they measure in the browser (microphone, or marks on a photo) |
+| `mode` | string | `free_fall`, `ramp`, `pendulum`, `collision`, `momentum`, `energy`, `circular_motion`, `rotation`. The `waves`, `sound` and `optics` experiments never connect: they measure in the browser (microphone, or marks on a photo) |
 | `mass_kg` | number | user input, default `0.1` |
 | `px_per_m` | number or null | from the ruler calibration, in **frame** pixels; null until calibrated |
 | `target_px` | `{x,y}` or null | where the user tapped the object, frame pixels; null means "auto-detect" |
@@ -87,6 +87,7 @@ changes a setting.
 | `second_target_px`, `second_target_bbox` | as above, optional | collision and momentum modes only: the other object, selected the same way. It is followed the same way as the first and reported in `objects` with `label: "selected_2"`; the first is `label: "selected"` and stays the `target` |
 | `collision_masses_kg` | `[m1, m2]`, optional | collision and momentum: the masses of the target (selected first) and the other object, in kg. The app sends it in momentum mode; without it both objects get `mass_kg` |
 | `sliding_body` | boolean, optional | ramp only: `true` for a block that slides, `false` (default) for a ball that rolls. Only a sliding body gets `mu` and thermal energy |
+| `rolling_shape` | string, optional | rotation only: `hoop`, `cylinder` (default), `sphere` or `shell` (a hollow ball). Sets I/mR² for the rolling model |
 | `debug_tracking` | boolean, optional | return numeric search bounds, candidate count, score and rejection reason; no images are stored |
 | `frame_size` | `{w,h}` | size of the JPEGs that follow |
 | `ar_plane` | object or null | iOS only: the surface the object moves on, from an ARKit raycast. `{"point": [x,y,z], "normal": [x,y,z], "offset_m": 0.0}` in ARKit world metres. `offset_m` moves it towards the camera, such as by a ball's radius. Takes priority over `px_per_m`; null removes it |
@@ -261,13 +262,13 @@ Replaces `frame` once the kinematics stage is in. This is what the app draws.
 | `pixel`, `bbox` | client frame pixels |
 | `position`, `velocity`, `acceleration` | world space, SI, already smoothed |
 | `forces` | list; known names: `gravity`, `normal`, `friction`, `tension`, `gravity_parallel`, `gravity_perpendicular`, `net`, plus `normal_2` (a second surface pushing, such as a wall) and `normal_contact` (another tracked object pushing). Unknown names are drawn in a neutral colour. Normal forces only appear while the object touches something, and carry `point` (where, plane metres) and, when the surface the object sits on is the plane itself (a table seen from above), `z`: newtons out of the plane, towards the camera |
-| `contacts` | what the target is touching this frame: `[{"name", "surface", "source", "point"}]`; `source` is `edge`, `path`, `ramp_angle`, `tap`, `ar_surface`, `ar_plane` or `object`. Missing in pendulum mode |
+| `contacts` | what the target is touching this frame: `[{"name", "surface", "source", "point"}]`; `source` is `edge`, `path`, `ramp_angle`, `tap`, `ar_surface`, `ar_plane` or `object`. Missing in pendulum and circular motion modes |
 | `screen_axes` | as in `frame` objects; the app draws vectors along them when present |
 | `pivot_pixel` | pendulum mode, once the pivot is known: where it is in client frame pixels. The app draws the string from the bob to it and lays `tension` along that line |
 | `position_3d`, `velocity_3d`, `acceleration_3d`, `forces_3d` | with an `ar_plane` only: the same vectors in ARKit world space, for a renderer that anchors arrows in 3D |
 | `collision_objects[].forces` | collision mode: the normal forces on each object, as in `forces` |
-| `energy` | joules; any key may be omitted |
-| `extras` | mode-specific values the app shows as readouts by mode. Ramp: `angle_deg`, and `mu` with `sliding_body`. Pendulum: `theta_deg`, `length_m`. Collision: `momentum_x`, `momentum_y` of the target, and after an impact `restitution`, `momentum_before`, `momentum_after`, `momentum_delta`, `kinetic_before`, `kinetic_after`, `kinetic_retained` (after over before). Momentum: the same as collision, plus live `momentum_1_x`, `momentum_2_x` (target, other object, each with its own mass) and `momentum_total_x`. Energy: ramp's `angle_deg`, plus `height_m` above the lowest point seen, and once a run has started `energy_start`, `energy_lost`, `energy_lost_fraction` and `speed_no_loss`. In energy mode `energy.thermal` is the energy lost since the run started |
+| `energy` | joules; any key may be omitted. Rotation mode adds `rotational`, the spin energy ½Iω² of a body rolling without slipping |
+| `extras` | mode-specific values the app shows as readouts by mode. Ramp: `angle_deg`, and `mu` with `sliding_body`. Pendulum: `theta_deg`, `length_m`. Collision: `momentum_x`, `momentum_y` of the target, and after an impact `restitution`, `momentum_before`, `momentum_after`, `momentum_delta`, `kinetic_before`, `kinetic_after`, `kinetic_retained` (after over before). Circular motion, once a quarter turn has fixed the centre: `radius_m`, `omega_rad_s`, `period_s`, `centripetal_model_mps2` (v²/r), and `centripetal_measured_mps2` (the measured acceleration toward the centre); its `friction` force is the m v²/r pull toward the centre. Rotation: `angle_deg`, `inertia_factor` (I/mR² of the chosen shape) and `inertia_factor_measured` (g sin θ / a − 1 from the measured acceleration). Momentum: the same as collision, plus live `momentum_1_x`, `momentum_2_x` (target, other object, each with its own mass) and `momentum_total_x`. Energy: ramp's `angle_deg`, plus `height_m` above the lowest point seen, and once a run has started `energy_start`, `energy_lost`, `energy_lost_fraction` and `speed_no_loss`. In energy mode `energy.thermal` is the energy lost since the run started |
 
 Additional diagnostic fields are optional and backward compatible:
 
