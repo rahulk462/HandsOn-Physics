@@ -205,7 +205,7 @@ class Rotation extends Experiment {
 
 const _lesson = Lesson(
   id: 'rotation',
-  number: '06',
+  number: '08',
   mode: ExperimentMode.rotation,
   title: 'Rolling race',
   summary: 'Race shapes down a ramp and meet rotational inertia.',

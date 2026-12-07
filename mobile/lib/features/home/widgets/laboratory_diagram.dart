@@ -65,6 +65,13 @@ class LaboratoryDiagram extends CustomPainter {
         );
       }
     }
+    for (final points in scenery.lines) {
+      if (points.length < 2) continue;
+      canvas.drawPath(
+        Path()..addPolygon(points.map(point).toList(), false),
+        pen,
+      );
+    }
     final trajectory = Path();
     final endTime = experiment.trajectoryEnd;
     for (var i = 0; i <= 100; i++) {

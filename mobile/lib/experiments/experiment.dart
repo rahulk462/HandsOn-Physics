@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'package:flutter/widgets.dart';
 
 import '../features/learn/lesson.dart';
 import '../models/experiment_mode.dart';
@@ -29,6 +29,10 @@ abstract class Experiment {
     required this.trajectoryEnd,
     required this.howItWorks,
     this.twoObjects = false,
+    this.lab,
+    this.movingScenery = false,
+    this.method = 'Camera tracking / SI measurements',
+    this.nextStep = 'Next: select your object and calibrate the camera.',
   });
 
   /// The id the backend knows this experiment by.
@@ -71,6 +75,20 @@ abstract class Experiment {
 
   /// Two tracked objects, so setup asks for both and the scene is wider.
   final bool twoObjects;
+
+  /// Its own lab screen, for experiments measured without the tracker
+  /// (a microphone, or marks on a photo). Null for tracked experiments,
+  /// which go through setup and the camera overlay instead.
+  final Widget Function()? lab;
+
+  /// Whether [scenery] changes with time, so previews redraw it.
+  final bool movingScenery;
+
+  /// How it measures, for the home screen.
+  final String method;
+
+  /// What starting it leads to, under the home screen's start button.
+  final String nextStep;
 
   String get label => mode.label;
 

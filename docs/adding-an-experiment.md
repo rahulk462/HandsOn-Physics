@@ -21,6 +21,11 @@ race were added this way) follows these steps.
      out, in words a student can follow (the shared notes in
      `how_it_works.dart` are added around them),
    - `twoObjects: true` if setup should ask for two objects.
+   - `lab`, only for an experiment that does not track an object: a widget
+     for its own screen (`lib/features/lab/`), which home and the learn
+     page open instead of setup. Sound, waves and optics work this way and
+     need no backend mode. `movingScenery: true` redraws `scenery` every
+     frame, and `PreviewScenery.lines` draws strings, rays or wavefronts.
 3. Add it to `experiments` in `lib/experiments/catalog.dart`. Its place in
    that list is its number on the home screen.
 4. Run `dart format lib test`, `flutter analyze` and `flutter test`.

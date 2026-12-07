@@ -344,7 +344,7 @@ class _LaboratoryExhibitState extends State<LaboratoryExhibit>
         ),
         const SizedBox(height: 10),
         Text(
-          'Next: select your object and calibrate the camera.',
+          experimentFor(widget.mode).nextStep,
           style: AppType.caption.copyWith(color: AppColors.inkMutedDark),
         ),
         const SizedBox(height: AppSpace.lg),

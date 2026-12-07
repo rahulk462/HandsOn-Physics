@@ -47,9 +47,11 @@ class PreviewScene extends StatelessWidget {
         size: Size.infinite,
         painter: _PreviewScenePainter(
           mode: mode,
-          // Only the collision scene moves; elsewhere pin t so the painter
-          // can skip repaints.
-          t: experimentFor(mode).twoObjects ? t : 0,
+          // Only some scenes move; elsewhere pin t so the painter can skip
+          // repaints.
+          t: experimentFor(mode).twoObjects || experimentFor(mode).movingScenery
+              ? t
+              : 0,
           frameSize: frameSize,
           showGrid: showGrid,
         ),
@@ -114,6 +116,14 @@ class _PreviewScenePainter extends CustomPainter {
     }
     for (final (a, b) in scenery.ceiling) {
       _hatched(canvas, world(a), world(b), line, hatch, below: false);
+    }
+
+    for (final points in scenery.lines) {
+      if (points.length < 2) continue;
+      canvas.drawPath(
+        Path()..addPolygon([for (final p in points) world(p)], false),
+        line,
+      );
     }
 
     final pivot = scenery.pivot;

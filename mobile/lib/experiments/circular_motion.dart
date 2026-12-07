@@ -173,7 +173,7 @@ class CircularMotion extends Experiment {
 
 const _lesson = Lesson(
   id: 'circular-motion',
-  number: '05',
+  number: '07',
   mode: ExperimentMode.circularMotion,
   title: 'Circular motion',
   summary: 'Measure the pull toward the centre that keeps an object turning.',

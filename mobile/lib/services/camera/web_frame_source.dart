@@ -230,8 +230,11 @@ class WebFrameSource implements FrameSource, LocalVisualSource, CameraChooser {
       canvas = web.HTMLCanvasElement()
         ..width = size.width
         ..height = size.height;
+      // A wider still (a photo to measure on) comes straight from the
+      // video, so it is not an enlarged copy of the small frame.
+      final sharp = width > _canvas.width && _captureVideo.videoWidth > 0;
       (canvas.getContext('2d') as web.CanvasRenderingContext2D).drawImage(
-        _canvas,
+        sharp ? _captureVideo : _canvas,
         0,
         0,
         size.width,

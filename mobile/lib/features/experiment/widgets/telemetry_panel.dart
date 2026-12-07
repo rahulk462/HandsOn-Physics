@@ -127,7 +127,7 @@ class _TelemetryPanelState extends ConsumerState<TelemetryPanel> {
           state: latest,
         ),
         const SizedBox(height: AppSpace.md),
-        _TheoryCard(
+        TheoryCard(
           check: theoryCheck(
             mode: settings.mode,
             slidingBody: settings.slidingBody,
@@ -756,8 +756,8 @@ class _Choice extends StatelessWidget {
 }
 
 /// Measured against predicted, so a run can confirm or bust the textbook.
-class _TheoryCard extends StatelessWidget {
-  const _TheoryCard({required this.check});
+class TheoryCard extends StatelessWidget {
+  const TheoryCard({super.key, required this.check});
 
   final TheoryCheck check;
 

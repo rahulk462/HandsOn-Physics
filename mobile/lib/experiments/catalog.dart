@@ -6,9 +6,12 @@ import 'circular_motion.dart';
 import 'collision.dart';
 import 'experiment.dart';
 import 'free_fall.dart';
+import 'optics.dart';
 import 'pendulum.dart';
 import 'ramp.dart';
 import 'rotation.dart';
+import 'sound.dart';
+import 'waves.dart';
 
 export 'experiment.dart';
 
@@ -23,6 +26,9 @@ const List<Experiment> experiments = [
   Collision(),
   CircularMotion(),
   Rotation(),
+  Waves(),
+  Sound(),
+  Optics(),
 ];
 
 /// The experiment for [mode].

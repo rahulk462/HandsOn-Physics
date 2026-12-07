@@ -7,7 +7,10 @@ enum ExperimentMode {
   pendulum('pendulum', 'Pendulum'),
   collision('collision', 'Collision'),
   circularMotion('circular_motion', 'Circular motion'),
-  rotation('rotation', 'Rolling race');
+  rotation('rotation', 'Rolling race'),
+  waves('waves', 'Standing waves'),
+  sound('sound', 'Sound'),
+  optics('optics', 'Lenses and mirrors');
 
   const ExperimentMode(this.wireName, this.label);
 

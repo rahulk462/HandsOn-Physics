@@ -5,8 +5,11 @@ import '../../features/calibration/calibration_screen.dart';
 import '../../features/experiment/experiment_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/home/open_experiment.dart';
+import '../../features/lab/lab_screen.dart';
 import '../../features/learn/learn_screen.dart';
 import '../../features/settings/settings_screen.dart';
+import '../../experiments/catalog.dart';
+import '../../models/experiment_mode.dart';
 import '../logging/debug_log.dart';
 
 /// Route paths, so screens never type raw strings.
@@ -22,9 +25,18 @@ abstract final class Routes {
 
   /// The learn page for one lesson, by its id.
   static String lesson(String id) => '/learn/$id';
+
+  /// The lab screen of an experiment that has its own, by wire name.
+  static const lab = '/lab/:mode';
+
+  /// Where starting [mode] goes: its own lab screen, or setup for the
+  /// tracker.
+  static String start(ExperimentMode mode) =>
+      experimentFor(mode).lab == null ? calibrate : '/lab/${mode.wireName}';
 }
 
-/// Flow: home (pick an experiment) → calibrate → experiment.
+/// Flow: home (pick an experiment) → calibrate → experiment, or home →
+/// lab for experiments with their own screen (sound, waves, optics).
 /// Settings is reachable from home and from the experiment's banners.
 /// Learn pages open from home and lead into setup. `/experiments/<id>`
 /// links straight to one experiment on home, for teachers to share.
@@ -48,6 +60,12 @@ GoRouter buildAppRouter({String initialLocation = Routes.home}) => GoRouter(
     GoRoute(
       path: '${Routes.experiments}/:id',
       builder: (_, state) => OpenExperiment(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: Routes.lab,
+      builder: (_, state) => LabScreen(
+        mode: ExperimentMode.fromWire(state.pathParameters['mode']!),
+      ),
     ),
     GoRoute(
       path: Routes.learn,

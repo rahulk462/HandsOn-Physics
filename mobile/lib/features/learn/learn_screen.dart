@@ -140,7 +140,7 @@ class LearnScreen extends ConsumerWidget {
                                 ref
                                     .read(experimentSettingsProvider.notifier)
                                     .setMode(mode);
-                                context.push(Routes.calibrate);
+                                context.push(Routes.start(mode));
                               },
                             ),
                             const SizedBox(height: AppSpace.md),
