@@ -142,11 +142,7 @@ class PhysicsSocket {
     _captureAges[frameId] = frame.ageAtEncodingMs;
     final sink = _channel!.sink;
     sink.add(
-      FrameMetadata(
-        frameId: frameId,
-        timestamp: frame.captureTime,
-        pose: frame.pose,
-      ).encode(),
+      FrameMetadata(frameId: frameId, timestamp: frame.captureTime).encode(),
     );
     sink.add(frame.jpeg);
     return true;
@@ -168,11 +164,7 @@ class PhysicsSocket {
     _inFlight[id] = _clock();
     _channel!.sink.add(
       jsonEncode({
-        ...FrameMetadata(
-          frameId: id,
-          timestamp: frame.captureTime,
-          pose: frame.pose,
-        ).toJson(),
+        ...FrameMetadata(frameId: id, timestamp: frame.captureTime).toJson(),
         'type': 'initialize',
         'selection_id': '$id',
         if (second) 'target': 'second',

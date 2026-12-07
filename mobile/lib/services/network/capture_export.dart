@@ -28,7 +28,6 @@ CaptureExport exportCapture({
     'jpeg_base64': base64Encode(frame.jpeg),
     'encode_ms': frame.encodeMs,
     'age_at_encoding_ms': frame.ageAtEncodingMs,
-    ...?frame.pose?.toJson(),
   };
   final utc = capturedAt.toUtc();
   final document = {

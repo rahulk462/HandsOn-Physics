@@ -13,7 +13,7 @@ import '../../models/vec2.dart';
 import 'frame_source.dart';
 
 /// A drawn video of a red ball on a string, for devices with no camera
-/// (the iOS Simulator, a laptop without a webcam).
+/// (a laptop without a webcam, or the test runner).
 ///
 /// The frames go to the backend like camera frames, so the app works end
 /// to end: the backend's colour tracker finds the ball and measures a real
@@ -111,7 +111,7 @@ class _RenderJob {
   final FrameSize size;
 }
 
-/// Draws one frame and encodes it as JPEG. Runs off the UI thread on iOS.
+/// Draws one frame and encodes it as JPEG.
 Uint8List _render(_RenderJob job) {
   final size = job.size;
   final top = TestVideoFrameSource.pivot(size);

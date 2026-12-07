@@ -206,7 +206,8 @@ Use `world_points` instead of `width_m`/`height_m` for a non-rectangular layout,
  "width_m": 0.60, "height_m": 0.40}
 ```
 
-**ARKit on iOS (`ar_plane`, 3D).** The iOS app runs an ARKit session. Each frame's metadata
+**ARKit on iOS (`ar_plane`, 3D).** The app is now browser only and no longer sends any of
+this; the backend keeps supporting it for other clients. The retired iOS app ran an ARKit session. Each frame's metadata
 carries the camera intrinsics (in the pixels of the JPEG sent) and its camera-to-world pose, and
 the config carries the surface the user picked with an ARKit raycast:
 

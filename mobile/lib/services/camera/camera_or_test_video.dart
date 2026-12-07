@@ -3,35 +3,23 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/logging/debug_log.dart';
-import '../../models/ar_vectors.dart';
-import '../../models/camera_pose.dart';
 import '../../models/physics_state.dart';
 import '../../models/session_config.dart';
-import '../../models/vec2.dart';
 import 'frame_source.dart';
 import 'local_visual_tracker.dart';
 import 'test_video_frame_source.dart';
 import 'video_file_source.dart';
 
 /// The device camera, or the [TestVideoFrameSource] when the device has
-/// none, so the iOS Simulator still streams something the backend can
-/// track.
+/// none, so a laptop without a webcam still streams something the backend
+/// can track.
 ///
 /// Only a missing camera switches to the test video. Any other failure,
 /// like camera access being turned off, is passed on so the user can fix it.
 ///
-/// Surface finding and 3D arrows are passed through when the camera
-/// supports them (ARKit), so wrapping never hides them.
-///
 /// A video file the student opened ([useVideo]) replaces both until it is
 /// closed, so every screen keeps reading the one shared frame source.
-class CameraOrTestVideo
-    implements
-        FrameSource,
-        SurfaceFinder,
-        ArVectorDisplay,
-        LocalVisualSource,
-        VideoHost {
+class CameraOrTestVideo implements FrameSource, LocalVisualSource, VideoHost {
   CameraOrTestVideo(this._camera, {TestVideoFrameSource? testVideo})
     : _testVideo = testVideo ?? TestVideoFrameSource();
 
@@ -99,45 +87,6 @@ class CameraOrTestVideo
 
   @override
   Widget buildPreview(BuildContext context) => _active.buildPreview(context);
-
-  @override
-  bool get canFindSurfaces => switch (_active) {
-    final SurfaceFinder f => f.canFindSurfaces,
-    _ => false,
-  };
-
-  @override
-  Future<ArSurface?> findSurface(Vec2 framePixel) async => switch (_active) {
-    final SurfaceFinder f => f.findSurface(framePixel),
-    _ => null,
-  };
-
-  @override
-  Future<List<ArSurface>> allSurfaces() async => switch (_active) {
-    final SurfaceFinder f => f.allSurfaces(),
-    _ => const [],
-  };
-
-  @override
-  bool get canShowArVectors => switch (_active) {
-    final ArVectorDisplay d => d.canShowArVectors,
-    _ => false,
-  };
-
-  @override
-  Future<void> showArVectors(ArVectorScene? scene) async {
-    if (_active case final ArVectorDisplay d) await d.showArVectors(scene);
-  }
-
-  /// The test video never follows anything, so the camera's box is right
-  /// either way: it stays null while the camera is idle.
-  @override
-  ValueListenable<PixelRect?> get followedBox => switch (_camera) {
-    final ArVectorDisplay d => d.followedBox,
-    _ => _noBox,
-  };
-
-  static final _noBox = ValueNotifier<PixelRect?>(null);
 
   @override
   bool get supportsLocalEstimates => switch (_active) {

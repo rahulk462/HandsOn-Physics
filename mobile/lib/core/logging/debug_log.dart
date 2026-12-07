@@ -208,7 +208,7 @@ String callerOf(StackTrace trace) {
   return '?';
 }
 
-// The VM and iOS builds: `#2  Foo.bar (package:app/x/y.dart:150:5)`.
+// The VM build (tests): `#2  Foo.bar (package:app/x/y.dart:150:5)`.
 final _vmFrame = RegExp(r'^#\d+\s+(.+?) \((.+?)(?::(\d+))?(?::\d+)?\)$');
 
 // Debug web builds: `packages/app/x/y.dart 150:5  bar`.

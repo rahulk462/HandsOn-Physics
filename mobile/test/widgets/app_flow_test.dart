@@ -9,7 +9,6 @@ import 'package:hands_on_physics/core/logging/debug_log.dart';
 import 'package:hands_on_physics/core/routing/router.dart';
 import 'package:hands_on_physics/features/learn/learn_screen.dart';
 import 'package:hands_on_physics/features/settings/backend_url.dart';
-import 'package:hands_on_physics/models/camera_pose.dart';
 import 'package:hands_on_physics/models/experiment_mode.dart';
 import 'package:hands_on_physics/models/session_config.dart';
 import 'package:hands_on_physics/services/camera/frame_source.dart';
@@ -84,28 +83,7 @@ class _Acquisition extends AcquisitionClient {
   );
 }
 
-/// An ARKit camera: knows its pose and finds a board wherever it looks.
-class _FakeArCamera extends _FakeCamera implements SurfaceFinder {
-  final List<Vec2> searches = [];
-
-  @override
-  bool get canFindSurfaces => running;
-
-  @override
-  Future<List<ArSurface>> allSurfaces() async => const [];
-
-  @override
-  Future<ArSurface?> findSurface(Vec2 framePixel) async {
-    searches.add(framePixel);
-    return const ArSurface(
-      point: [0, 0, -1],
-      normal: [0, 0, 1],
-      vertical: true,
-    );
-  }
-}
-
-/// Smoke tests for the whole flow, at iPhone size, with a fake camera. They
+/// Smoke tests for the whole flow, at phone size, with a fake camera. They
 /// catch layout overflows and crashes that unit tests can't see.
 void main() {
   late _FakeCamera camera;
@@ -434,31 +412,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump();
     expect(find.byType(CalibrationStage), findsOneWidget);
-
-    await unmount(tester);
-  });
-
-  testWidgets('with ARKit, setup finds the surface instead of a ruler', (
-    tester,
-  ) async {
-    final ar = _FakeArCamera();
-    camera = ar;
-    final container = await pumpApp(tester);
-
-    await tester.ensureVisible(find.textContaining('Set up'));
-    await tester.pump();
-    await tester.tap(find.textContaining('Set up'));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(); // the camera's frame size arrives after start()
-    expect(find.text('Find the surface'), findsOneWidget);
-    expect(find.text('No surface yet'), findsOneWidget);
-
-    await tester.tap(find.text('Find'));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(ar.searches, [const Vec2(160, 120)], reason: 'middle of frame');
-    expect(container.read(calibrationProvider).surface, isNotNull);
-    expect(find.text('Using a vertical board'), findsOneWidget);
-    expect(find.textContaining('Not needed while a surface'), findsOneWidget);
 
     await unmount(tester);
   });

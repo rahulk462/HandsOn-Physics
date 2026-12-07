@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/config/app_config.dart';
 import '../core/logging/debug_log.dart';
 import '../models/calibration.dart';
-import '../models/camera_pose.dart';
 import '../models/experiment_mode.dart';
 import '../models/physics_state.dart';
 import '../models/session_config.dart';
@@ -111,16 +110,6 @@ class CalibrationController extends Notifier<Calibration> {
   void clearSecond() {
     state = state.withSecond(null);
     log.i('Second object cleared');
-  }
-
-  void setSurface(ArSurface surface) {
-    state = state.copyWith(surface: surface);
-    log.i('Surface set: ${surface.vertical ? 'vertical' : 'horizontal'}');
-  }
-
-  void clearSurface() {
-    state = state.clearSurface();
-    log.i('Surface cleared');
   }
 
   void reset() {
