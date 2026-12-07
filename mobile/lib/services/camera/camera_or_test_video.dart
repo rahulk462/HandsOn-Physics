@@ -32,6 +32,12 @@ class CameraOrTestVideo
 
   bool get usingTestVideo => identical(_active, _testVideo);
 
+  /// The camera's picker, when it has one (the browser camera).
+  CameraChooser? get chooser => switch (_camera) {
+    final CameraChooser c => c,
+    _ => null,
+  };
+
   @override
   String get name => _active.name;
 

@@ -1,9 +1,10 @@
-# HandsOn Physics app (Flutter)
+# HandsOn Physics app (Flutter, for the browser)
 
-The phone side of HandsOn Physics. The camera watches an experiment, frames
-stream to the backend over a WebSocket, and the app draws the physics it gets
-back (velocity, acceleration, forces) over the live picture, with charts and
-energy bars underneath.
+HandsOn Physics runs in a web browser: on a laptop, a Chromebook or a
+phone. The camera watches an experiment, frames stream to the backend over
+a WebSocket, and the app draws the physics it gets back (velocity,
+acceleration, forces) over the live picture, with charts and energy bars
+underneath.
 
 The message format between app and backend is in
 [`../docs/protocol.md`](../docs/protocol.md). Change it there first, then in
@@ -11,10 +12,35 @@ The message format between app and backend is in
 
 ## Open it
 
-**[vega-77.github.io/HackRU](https://vega-77.github.io/HackRU/)** runs the
-latest `main` in any browser, nothing to install. It streams the camera to
-the hosted backend: open the link and allow camera access. It is rebuilt
-each time `main` changes (`../.github/workflows/deploy-web.yml`).
+**[rahulk462.github.io/HandsOn-Physics](https://rahulk462.github.io/HandsOn-Physics/)**
+runs the latest `main`, nothing to install. Open the link and allow camera
+access. It is rebuilt each time `main` changes
+(`../.github/workflows/deploy-web.yml`).
+
+## In a classroom
+
+- **Browsers.** Current Chrome, Edge, Firefox and Safari, on Chromebooks,
+  Windows and Mac laptops, Android phones and iPhones. The camera only
+  works on https pages, which GitHub Pages is.
+- **Which camera.** Phones start with the back camera. Settings > Camera
+  lists every camera (a USB webcam, a phone's front camera) and remembers
+  the choice on that device.
+- **Links for students.** On the home screen, **Copy a link for students**
+  under an experiment copies a link like
+  `.../HandsOn-Physics/#/experiments/pendulum` that opens it directly.
+  Learn pages have their own links too, such as `#/learn/free-fall`.
+- **Install it.** Chrome and Edge offer Install app in the address bar, so
+  it opens in its own window on a Chromebook. On a phone, Add to Home
+  Screen does the same.
+- **No internet beyond the page.** The build bundles its rendering engine
+  (`--no-web-resources-cdn`), so a school network only needs to allow
+  github.io and the backend.
+
+## Adding an experiment
+
+Each experiment lives in one file in `lib/experiments/`, listed in
+`lib/experiments/catalog.dart`. See
+[`../docs/adding-an-experiment.md`](../docs/adding-an-experiment.md).
 
 ## Run it
 
@@ -222,6 +248,7 @@ app from the bottom up.
 | `lib/services/camera/` | `FrameSource`: start the camera, grab a JPEG frame, show a preview. One version for iOS (`native_`), one for Chrome (`web_`), and a drawn test video (`test_video_`) for devices with no camera. |
 | `lib/services/network/` | `PhysicsSocket`: the WebSocket client, with reconnect and flow control. |
 | `lib/state/` | Riverpod controllers: experiment settings, calibration, the running session, and the rolling telemetry buffer for charts. |
+| `lib/experiments/` | One file per experiment: its home screen copy, lesson, preview simulation, symbol and theory check, listed in `catalog.dart`. Screens ask the catalog instead of switching on the mode. |
 | `lib/features/` | One folder per screen: `home`, `calibration`, `experiment`, `settings`. Screen-only widgets sit in each `widgets/`. The moving diagrams on the home screen (`PreviewPhysics`) only illustrate each experiment; every measurement comes from the backend. |
 | `lib/core/` | App-wide pieces: config constants, routes, theme tokens, icons. |
 | `test/` | Mirrors `lib/`. `test/widgets/app_flow_test.dart` clicks through the whole flow at iPhone size, with a fake camera. |

@@ -15,7 +15,7 @@ import '../../models/physics_state.dart';
 import 'frame_source.dart';
 import 'local_visual_tracker.dart';
 
-/// Browser camera for development in Chrome.
+/// The browser camera: a laptop or Chromebook webcam, or a phone's camera.
 ///
 /// The `camera` plugin cannot stream frames on web, so this talks to
 /// getUserMedia directly. [capture] draws from a private `<video>` that is
@@ -26,7 +26,7 @@ import 'local_visual_tracker.dart';
 /// the experiment route, and handing one element to two platform views moves
 /// it in the DOM, which pauses it and freezes both the picture and the frames
 /// sent to the backend.
-class WebFrameSource implements FrameSource, LocalVisualSource {
+class WebFrameSource implements FrameSource, LocalVisualSource, CameraChooser {
   @override
   String get name => 'browser camera';
 
@@ -96,34 +96,45 @@ class WebFrameSource implements FrameSource, LocalVisualSource {
   Future<void> _start() async {
     if (isRunning) return;
 
-    final devices = web.window.navigator.mediaDevices;
-    final constraints = web.MediaStreamConstraints(
-      audio: false.toJS,
-      video: {
-        // Prefer the rear camera on phones; laptops ignore this.
-        'facingMode': {'ideal': 'environment'},
-        'width': {'ideal': 1280},
-        'height': {'ideal': 720},
-        // A hint: most laptop webcams stop at 30.
-        'frameRate': {'ideal': AppConfig.captureFps},
-      }.jsify()!,
-    );
+    if (!web.window.isSecureContext) {
+      log.w('Not a secure page, so the browser hides the camera');
+      throw const CameraUnavailableException(
+        'Browsers only allow the camera on https pages. Open the app from '
+        'its https link, or from localhost while developing.',
+      );
+    }
+    if (!web.window.navigator.has('mediaDevices')) {
+      throw const CameraUnavailableException(
+        'This browser cannot use the camera. Try a current Chrome, Edge, '
+        'Firefox or Safari.',
+      );
+    }
 
     log.i('Asking the browser for the camera');
     try {
-      _stream =
-          await (openStream?.call() ??
-              devices.getUserMedia(constraints).toDart);
+      _stream = await (openStream?.call() ?? _open(selectedCameraId));
     } catch (error, stack) {
-      log.w('getUserMedia failed', error, stack);
+      final reason = _errorName(error);
+      log.w('getUserMedia failed: $reason', error, stack);
+      if (reason == 'OverconstrainedError' || reason == 'NotFoundError') {
+        // The picked camera was unplugged. Forget it and take any camera.
+        if (selectedCameraId != null) {
+          log.i('The picked camera is gone, using the default one');
+          _saveCameraId(null);
+          return _start();
+        }
+      }
       if (!await _hasCamera()) {
         log.w('The browser lists no camera');
         throw const NoCameraException();
       }
-      throw const CameraUnavailableException(
-        'Camera access was blocked. '
-        'Allow camera access in the browser and try again.',
-      );
+      throw CameraUnavailableException(switch (reason) {
+        'NotReadableError' || 'AbortError' =>
+          'Another app or tab is using the camera. Close it, then try again.',
+        _ =>
+          'Camera access is blocked. Select the camera icon in the address '
+              'bar, allow the camera for this site, then try again.',
+      });
     }
 
     // Previews from closed screens have left the page; the ones still on
@@ -401,6 +412,91 @@ class WebFrameSource implements FrameSource, LocalVisualSource {
       _estimates[frame.t] = current;
     }
     _publish(current);
+  }
+
+  static const _cameraKey = 'handsOnPhysics.cameraId';
+
+  @override
+  String? get selectedCameraId {
+    try {
+      final id = web.window.localStorage.getItem(_cameraKey);
+      return id == null || id.isEmpty ? null : id;
+    } catch (_) {
+      return null; // Storage can be off in private windows.
+    }
+  }
+
+  static void _saveCameraId(String? id) {
+    try {
+      if (id == null) {
+        web.window.localStorage.removeItem(_cameraKey);
+      } else {
+        web.window.localStorage.setItem(_cameraKey, id);
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Future<List<CameraOption>> listCameras() async {
+    if (!web.window.navigator.has('mediaDevices')) return const [];
+    try {
+      final devices = await web.window.navigator.mediaDevices
+          .enumerateDevices()
+          .toDart;
+      final cameras = devices.toDart
+          .where((d) => d.kind == 'videoinput' && d.deviceId.isNotEmpty)
+          .toList();
+      return [
+        for (final (i, d) in cameras.indexed)
+          CameraOption(
+            d.deviceId,
+            d.label.isEmpty ? 'Camera ${i + 1}' : d.label,
+          ),
+      ];
+    } catch (error, stack) {
+      log.w('Could not list cameras', error, stack);
+      return const [];
+    }
+  }
+
+  @override
+  Future<void> selectCamera(String? id) async {
+    if (id == selectedCameraId) return;
+    log.i(id == null ? 'Camera set to automatic' : 'Camera picked in settings');
+    _saveCameraId(id);
+    if (!isRunning) return;
+    await stop();
+    await start();
+  }
+
+  /// Opens [deviceId], or the back camera when it is null. Phones ignore
+  /// facingMode on laptops, so it is safe as the default everywhere.
+  static Future<web.MediaStream> _open(String? deviceId) {
+    final constraints = web.MediaStreamConstraints(
+      audio: false.toJS,
+      video: {
+        if (deviceId != null)
+          'deviceId': {'exact': deviceId}
+        else
+          'facingMode': {'ideal': 'environment'},
+        'width': {'ideal': 1280},
+        'height': {'ideal': 720},
+        // A hint: most laptop webcams stop at 30.
+        'frameRate': {'ideal': AppConfig.captureFps},
+      }.jsify()!,
+    );
+    return web.window.navigator.mediaDevices.getUserMedia(constraints).toDart;
+  }
+
+  /// The DOMException name, such as `NotAllowedError`, of a failed
+  /// getUserMedia call.
+  static String _errorName(Object error) {
+    try {
+      final name = (error as JSObject).getProperty<JSAny?>('name'.toJS);
+      if (name case final JSString s) return s.toDart;
+    } catch (_) {}
+    final text = error.toString();
+    return RegExp(r'([A-Za-z]+Error)').firstMatch(text)?.group(1) ?? text;
   }
 
   @override

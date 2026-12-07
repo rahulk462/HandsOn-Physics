@@ -1,10 +1,8 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../models/experiment_mode.dart';
-import 'investigation.dart';
+import '../../../experiments/catalog.dart';
 
 class InvestigationIndex extends StatelessWidget {
   const InvestigationIndex({
@@ -17,7 +15,7 @@ class InvestigationIndex extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      for (final item in Investigation.all)
+      for (final item in experiments)
         _InvestigationRow(
           item: item,
           selected: selected == item.mode,
@@ -33,7 +31,7 @@ class _InvestigationRow extends StatefulWidget {
     required this.selected,
     required this.onTap,
   });
-  final Investigation item;
+  final Experiment item;
   final bool selected;
   final VoidCallback onTap;
   @override
@@ -141,61 +139,7 @@ class InvestigationSymbol extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6;
-    switch (mode) {
-      case ExperimentMode.freeFall:
-        canvas.drawPath(
-          Path()
-            ..moveTo(5, 31)
-            ..quadraticBezierTo(18, -9, 33, 31),
-          pen,
-        );
-        canvas.drawCircle(const Offset(25, 12), 4, Paint()..color = color);
-        canvas.drawLine(const Offset(34, 6), const Offset(34, 21), pen);
-        canvas.drawPath(
-          Path()
-            ..moveTo(31, 18)
-            ..lineTo(34, 21)
-            ..lineTo(37, 18),
-          pen,
-        );
-      case ExperimentMode.ramp:
-        canvas.drawPath(
-          Path()
-            ..moveTo(4, 12)
-            ..lineTo(36, 31)
-            ..lineTo(4, 31)
-            ..close(),
-          pen,
-        );
-        canvas.save();
-        canvas.translate(16, 15);
-        canvas.rotate(math.pi / 6);
-        canvas.drawRect(const Rect.fromLTWH(-5, -8, 10, 8), pen);
-        canvas.restore();
-      case ExperimentMode.pendulum:
-        canvas.drawLine(const Offset(9, 5), const Offset(31, 5), pen);
-        canvas.drawLine(const Offset(20, 5), const Offset(32, 29), pen);
-        canvas.drawArc(
-          const Rect.fromLTWH(-6, -21, 52, 52),
-          .9,
-          1.3,
-          false,
-          pen,
-        );
-        canvas.drawCircle(const Offset(32, 29), 4, Paint()..color = color);
-      case ExperimentMode.collision:
-        canvas.drawRect(const Rect.fromLTWH(3, 16, 11, 10), pen);
-        canvas.drawRect(const Rect.fromLTWH(26, 12, 12, 14), pen);
-        canvas.drawLine(const Offset(15, 21), const Offset(23, 21), pen);
-        canvas.drawPath(
-          Path()
-            ..moveTo(20, 18)
-            ..lineTo(23, 21)
-            ..lineTo(20, 24),
-          pen,
-        );
-        canvas.drawLine(const Offset(3, 30), const Offset(38, 30), pen);
-    }
+    experimentFor(mode).paintSymbol(canvas, pen, Paint()..color = color);
   }
 
   @override
