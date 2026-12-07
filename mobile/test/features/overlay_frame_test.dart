@@ -21,21 +21,20 @@ void main() {
     expect(moved.visibility, 1);
   });
 
-  test('a support pushing out of the screen becomes support', () {
+  test('normal forces are left out of the overlay', () {
     const state = PhysicsState(
       frameId: 1,
       t: 0,
       tracked: true,
       pixel: Vec2(10, 10),
       forces: [
-        ForceVector('gravity', Vec2(0, 0), z: -0.98),
-        ForceVector('normal', Vec2(0, 0), z: 0.98),
+        ForceVector('gravity', Vec2(0, -0.98)),
+        ForceVector('normal', Vec2(0, 0.98)),
+        ForceVector('normal_2', Vec2(0.2, 0)),
+        ForceVector('net', Vec2(0, 0)),
       ],
     );
-    expect(OverlayFrame.fromState(state).support, 0.98);
-    final half = OverlayFrame.fromState(state)
-        .approach(OverlayFrame.empty, vectorT: 0.5, positionT: 0.5);
-    expect(half.support, closeTo(0.49, 1e-9));
+    expect(OverlayFrame.fromState(state).forces.keys, ['gravity', 'net']);
   });
 
   group('OverlayFrame.approach', () {

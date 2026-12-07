@@ -39,4 +39,18 @@ void main() {
       }
     }
   });
+
+  test('every experiment explains how it works, in house style', () {
+    for (final e in experiments) {
+      expect(e.howItWorks, isNotEmpty, reason: e.label);
+      for (final note in e.allHowItWorks) {
+        for (final text in [note.title, note.text]) {
+          expect(text, isNot(contains('—')), reason: text);
+          expect(text, isNot(contains('·')), reason: text);
+          expect(text, isNot(contains('!')), reason: text);
+        }
+        expect(note.title[0], note.title[0].toUpperCase());
+      }
+    }
+  });
 }

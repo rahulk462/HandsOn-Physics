@@ -17,6 +17,9 @@ optics and waves are queued; each one follows these steps.
      and learn page, in metres with y up,
    - `paintSymbol`, a 40 x 40 line drawing for the experiment list,
    - `checkTheory`, what the model predicts next to what the run measured,
+   - `howItWorks`, how its readouts, arrows and theory check are worked
+     out, in words a student can follow (the shared notes in
+     `how_it_works.dart` are added around them),
    - `twoObjects: true` if setup should ask for two objects.
 3. Add it to `experiments` in `lib/experiments/catalog.dart`. Its place in
    that list is its number on the home screen.

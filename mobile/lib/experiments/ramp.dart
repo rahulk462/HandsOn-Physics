@@ -23,6 +23,37 @@ class Ramp extends Experiment {
         lesson: _lesson,
         stillTime: 0.42,
         trajectoryEnd: .66,
+        howItWorks: const [
+          HowItWorks(
+            'The ramp angle',
+            'You don\'t enter the angle. The backend works it out from the '
+                'direction the object travels once it has moved a few '
+                'centimetres, and shows it as θ. Keep the camera level, or '
+                'the tilt adds to the angle.',
+          ),
+          HowItWorks(
+            'Splitting gravity',
+            'Gravity is split into two dashed parts: mg sin θ along the '
+                'ramp, which speeds the object up, and mg cos θ into the '
+                'ramp, which the ramp cancels. Friction is whatever force '
+                'along the ramp is left over once mg sin θ is taken away '
+                'from the measured ma.',
+          ),
+          HowItWorks(
+            'The friction coefficient',
+            'For a sliding block, μ is the friction force divided by the '
+                'normal force, mg cos θ. A rolling ball doesn\'t slide, so '
+                'it has no μ to show. Pick block or ball at the top of the '
+                'panel so the app uses the right model.',
+          ),
+          HowItWorks(
+            'How the prediction is made',
+            'A frictionless block should speed up at g sin θ. A solid ball '
+                'puts some of its energy into spinning, so it speeds up at '
+                'only 5/7 of that. The check averages the acceleration along '
+                'the direction of travel while the object is moving.',
+          ),
+        ],
       );
 
   static const _g = previewGravity;

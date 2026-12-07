@@ -23,6 +23,30 @@ class FreeFall extends Experiment {
         lesson: _lesson,
         stillTime: 0.3,
         trajectoryEnd: .54,
+        howItWorks: const [
+          HowItWorks(
+            'What the arrows show',
+            'The green velocity arrow points along the path and shrinks to '
+                'nothing at the top of the flight, then grows pointing '
+                'down. The red acceleration arrow should point straight '
+                'down and stay the same length the whole time the object is '
+                'in the air, because gravity is the only force that matters.',
+          ),
+          HowItWorks(
+            'What the graph should look like',
+            'Pick velocity. The dashed vertical line is a straight line '
+                'sloping down, and its slope is about −9.8 m/s². The solid '
+                'horizontal line stays flat, because nothing pushes the '
+                'object sideways once it leaves your hand.',
+          ),
+          HowItWorks(
+            'How g is measured',
+            'The check averages the vertical acceleration over every frame '
+                'where the object is moving down faster than 0.1 m/s, so the '
+                'moments in your hand and on the floor are left out. It '
+                'compares that average with g = 9.81 m/s².',
+          ),
+        ],
       );
 
   static const _floor = 0.04;

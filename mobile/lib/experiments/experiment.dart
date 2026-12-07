@@ -5,7 +5,10 @@ import '../models/experiment_mode.dart';
 import '../models/physics_state.dart';
 import '../state/telemetry_buffer.dart';
 import '../state/theory_check.dart';
+import 'how_it_works.dart';
 import 'preview.dart';
+
+export 'how_it_works.dart';
 
 /// Everything the app knows about one experiment, in one place.
 ///
@@ -24,6 +27,7 @@ abstract class Experiment {
     required this.lesson,
     required this.stillTime,
     required this.trajectoryEnd,
+    required this.howItWorks,
     this.twoObjects = false,
   });
 
@@ -53,6 +57,17 @@ abstract class Experiment {
 
   /// How much of the preview loop the home diagram traces, seconds.
   final double trajectoryEnd;
+
+  /// How this experiment's readouts, arrows and check are worked out. The
+  /// learn page shows them between [measuringNotes] and [readingNotes].
+  final List<HowItWorks> howItWorks;
+
+  /// Every note on how it works, in the order the learn page shows them.
+  List<HowItWorks> get allHowItWorks => [
+    ...measuringNotes,
+    ...howItWorks,
+    ...readingNotes,
+  ];
 
   /// Two tracked objects, so setup asks for both and the scene is wider.
   final bool twoObjects;
