@@ -207,6 +207,8 @@ class LaboratoryDiagram extends CustomPainter {
           state.forces.any((force) => force.name == 'normal');
       for (final force in state.forces) {
         if (force.name == 'net') continue;
+        // Like the live overlay, which can't show normal forces in 2D.
+        if (force.isNormal) continue;
         // Use projections instead of counting weight a second time.
         if (mode == ExperimentMode.ramp && force.name == 'gravity') continue;
         // The illustrative contact model isolates the impact impulse.

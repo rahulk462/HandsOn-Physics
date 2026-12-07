@@ -212,19 +212,6 @@ class VectorOverlayPainter extends CustomPainter {
           labels.add(style.symbol, style.subscript, style.color, tip, origin);
         }
       }
-      final support = scale.forces({'support': Vec2(f.support, 0)});
-      if (scale.visible(support['support']!)) {
-        final at = _paintOutOfScreen(
-          canvas,
-          origin,
-          f.markerRadius * mapper.scale,
-          f.visibility,
-          u,
-        );
-        if (showLabels) {
-          labels.add('F', 'N', AppColors.forceComponent, at, origin);
-        }
-      }
     }
 
     if (layers.acceleration) {
@@ -281,40 +268,6 @@ class VectorOverlayPainter extends CustomPainter {
     if (!name.startsWith('normal')) return origin;
     final d = CoordinateMapper.screenDirection(world, f.axes);
     return origin - d * math.max(f.markerRadius * viewScale, 9 * u);
-  }
-
-  /// The textbook symbol for a vector pointing out of the page (a dot in a
-  /// circle), beside the marker. Returns its centre, for the label.
-  Offset _paintOutOfScreen(
-    Canvas canvas,
-    Offset c,
-    double radius,
-    double alpha,
-    double u,
-  ) {
-    final r = math.max(radius + 4 * u, 9 * u);
-    final at = c + Offset(r, -r) * 0.9;
-    final size = 7 * u.clamp(0.8, 1.1);
-    final color = AppColors.forceComponent.withValues(alpha: alpha);
-    canvas
-      ..drawCircle(
-        at,
-        size + 1.5,
-        Paint()
-          ..color = haloColor.withValues(alpha: 0.55 * alpha)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4,
-      )
-      ..drawCircle(
-        at,
-        size,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      )
-      ..drawCircle(at, size * 0.32, Paint()..color = color);
-    return at;
   }
 
   /// Paint order for forces: lower is drawn first (further back).
