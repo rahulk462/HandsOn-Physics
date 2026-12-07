@@ -11,6 +11,7 @@ import '../../models/vec2.dart';
 import 'frame_source.dart';
 import 'local_visual_tracker.dart';
 import 'test_video_frame_source.dart';
+import 'video_file_source.dart';
 
 /// The device camera, or the [TestVideoFrameSource] when the device has
 /// none, so the iOS Simulator still streams something the backend can
@@ -21,14 +22,24 @@ import 'test_video_frame_source.dart';
 ///
 /// Surface finding and 3D arrows are passed through when the camera
 /// supports them (ARKit), so wrapping never hides them.
+///
+/// A video file the student opened ([useVideo]) replaces both until it is
+/// closed, so every screen keeps reading the one shared frame source.
 class CameraOrTestVideo
-    implements FrameSource, SurfaceFinder, ArVectorDisplay, LocalVisualSource {
+    implements
+        FrameSource,
+        SurfaceFinder,
+        ArVectorDisplay,
+        LocalVisualSource,
+        VideoHost {
   CameraOrTestVideo(this._camera, {TestVideoFrameSource? testVideo})
     : _testVideo = testVideo ?? TestVideoFrameSource();
 
   final FrameSource _camera;
   final TestVideoFrameSource _testVideo;
   late FrameSource _active = _camera;
+
+  VideoFileSource? _video;
 
   bool get usingTestVideo => identical(_active, _testVideo);
 
@@ -39,11 +50,30 @@ class CameraOrTestVideo
   };
 
   @override
+  VideoFileSource? get video => _video;
+
+  @override
+  Future<void> useVideo(VideoFileSource? video) async {
+    if (identical(video, _video)) return;
+    await _active.stop();
+    _video?.dispose();
+    _video = video;
+    _active = video ?? _camera;
+    log.i(
+      video == null ? 'Back to the camera' : 'Using video ${video.fileName}',
+    );
+  }
+
+  @override
   String get name => _active.name;
 
   @override
   Future<void> start() async {
     if (isRunning) return;
+    if (_video case final video?) {
+      _active = video;
+      return video.start();
+    }
     try {
       await _camera.start();
       _active = _camera;

@@ -13,9 +13,12 @@ import '../../services/network/recorded_analysis.dart';
 import '../../services/download/capture_download.dart';
 import '../../core/logging/debug_log.dart';
 import '../../state/experiment_settings.dart';
+import '../../services/camera/video_file_source.dart';
 import '../../state/session_controller.dart';
+import '../../state/video_input.dart';
 import '../debug/copy_debug_log.dart';
 import '../settings/backend_url.dart';
+import '../video/video_widgets.dart';
 import 'server_error_text.dart';
 import 'widgets/experiment_stage.dart';
 import 'widgets/telemetry_panel.dart';
@@ -163,8 +166,11 @@ class _StageWithHud extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final phase = ref.watch(sessionProvider.select((s) => s.phase));
+    final fromVideo = ref.watch(sessionProvider.select((s) => s.fromVideo));
+    final video = fromVideo ? activeVideo(ref.read(frameSourceProvider)) : null;
+    final busy = ref.watch(sessionProvider.select((s) => s.recordingBusy));
 
-    return Stack(
+    final stage = Stack(
       fit: StackFit.expand,
       children: [
         if (phase == SessionPhase.failed)
@@ -186,6 +192,20 @@ class _StageWithHud extends ConsumerWidget {
             ),
           ),
         ),
+      ],
+    );
+    if (video == null) return stage;
+    final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
+    return Column(
+      children: [
+        Expanded(child: stage),
+        VideoControls(video: video, enabled: !busy),
+        // In portrait the sheet's rounded top overlaps the stage's foot.
+        if (portrait)
+          const ColoredBox(
+            color: AppColors.graphiteRaised,
+            child: SizedBox(height: AppRadii.panel, width: double.infinity),
+          ),
       ],
     );
   }
@@ -254,18 +274,21 @@ class _TopBar extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(width: AppSpace.sm),
-        _GlassIconButton(
-          icon: paused ? AppIcons.play : AppIcons.pause,
-          tooltip: paused ? 'Resume' : 'Pause',
-          onPressed: recordingBusy
-              ? null
-              : switch (phase) {
-                  SessionPhase.running => session.pause,
-                  SessionPhase.paused => session.resume,
-                  _ => null,
-                },
-        ),
+        // A video has its own play button, and never streams live.
+        if (!ref.watch(sessionProvider.select((s) => s.fromVideo))) ...[
+          const SizedBox(width: AppSpace.sm),
+          _GlassIconButton(
+            icon: paused ? AppIcons.play : AppIcons.pause,
+            tooltip: paused ? 'Resume' : 'Pause',
+            onPressed: recordingBusy
+                ? null
+                : switch (phase) {
+                    SessionPhase.running => session.pause,
+                    SessionPhase.paused => session.resume,
+                    _ => null,
+                  },
+          ),
+        ],
       ],
     );
   }
@@ -331,9 +354,11 @@ class _StatusChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final connection = ref.watch(sessionProvider.select((s) => s.connection));
     final latency = ref.watch(sessionProvider.select((s) => s.latencyMs));
+    final fromVideo = ref.watch(sessionProvider.select((s) => s.fromVideo));
 
     // The broadcast icon already says live, so the round trip stands alone.
     final (IconData icon, String text) = switch (connection) {
+      _ when fromVideo => (AppIcons.filmStrip, 'Video'),
       ConnectionStatus.live => (
         AppIcons.broadcast,
         latency == null ? 'Live' : '${latency.round()} ms',
@@ -394,7 +419,10 @@ class _Banners extends ConsumerWidget {
     );
 
     final banners = <Widget>[
+      if (ref.watch(sessionProvider.select((s) => s.fromVideo)))
+        const _VideoBanner(),
       if (AppConfig.showRecordingUi &&
+          !ref.watch(sessionProvider.select((s) => s.fromVideo)) &&
           ref.watch(experimentSettingsProvider).mode ==
               ExperimentMode.freeFall &&
           ref.watch(sessionProvider).isActive)
@@ -502,6 +530,51 @@ class _RecordingBanner extends ConsumerWidget {
   }
 }
 
+/// Runs the analysis of an uploaded video and reports how it went.
+class _VideoBanner extends ConsumerWidget {
+  const _VideoBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(sessionProvider);
+    final input = ref.watch(videoInputProvider);
+    final controller = ref.read(sessionProvider.notifier);
+    final percent = (state.recordingProgress * 100).round();
+    final slowMotion = input != null && input.timing.isSlowMotion
+        ? ' Times are scaled for '
+              '${input.timing.slowdown.toStringAsFixed(1)}x slow motion.'
+        : '';
+    final message = switch (state.recordingPhase) {
+      RecordingPhase.idle =>
+        'Analyze the video from the frame where you selected the object, '
+            'for up to ${SessionController.maxVideoSpan.inSeconds} s of real '
+            'time.$slowMotion',
+      RecordingPhase.recording => 'Reading video frames $percent%.',
+      RecordingPhase.analyzing =>
+        'Analyzing $percent%. Each frame makes a round trip to the backend.',
+      RecordingPhase.complete =>
+        '${state.recordingMessage ?? 'Analysis finished.'} '
+            'Scrub the video to see the arrows on each frame.',
+      RecordingPhase.failed =>
+        state.recordingMessage ?? 'The analysis failed. Try again.',
+    };
+    return _Banner(
+      icon: AppIcons.filmStrip,
+      message: message,
+      actions: state.recordingBusy
+          ? [('Cancel', controller.cancelRecording)]
+          : [
+              (
+                state.recordingPhase == RecordingPhase.complete
+                    ? 'Analyze again'
+                    : 'Analyze video',
+                controller.analyzeVideo,
+              ),
+            ],
+    );
+  }
+}
+
 class _Banner extends StatelessWidget {
   const _Banner({
     required this.icon,
@@ -590,11 +663,25 @@ class _StageMessage extends ConsumerWidget {
     final trackingStatus = ref.watch(
       sessionProvider.select((s) => s.latest?.trackingStatus),
     );
-    final recording = AppConfig.showRecordingUi
+    final fromVideo = ref.watch(sessionProvider.select((s) => s.fromVideo));
+    final recording = AppConfig.showRecordingUi || fromVideo
         ? ref.watch(sessionProvider.select((s) => s.recordingPhase))
         : RecordingPhase.idle;
 
     final (IconData, String)? message = switch (phase) {
+      SessionPhase.paused when fromVideo => switch (recording) {
+        RecordingPhase.idle => (
+          AppIcons.filmStrip,
+          'Analyze the video to see the arrows',
+        ),
+        RecordingPhase.recording => (AppIcons.filmStrip, 'Reading frames'),
+        RecordingPhase.analyzing => (AppIcons.filmStrip, 'Analyzing'),
+        RecordingPhase.complete when hasState && !tracked => (
+          AppIcons.crosshair,
+          'No measurement on this frame',
+        ),
+        _ => null,
+      },
       SessionPhase.starting => (AppIcons.circle, 'Starting'),
       SessionPhase.paused => (
         AppIcons.pause,

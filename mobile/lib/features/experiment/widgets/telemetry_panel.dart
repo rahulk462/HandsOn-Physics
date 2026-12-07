@@ -70,9 +70,14 @@ class _TelemetryPanelState extends ConsumerState<TelemetryPanel> {
     final session = ref.read(sessionProvider);
     _shownVersion = session.telemetryVersion;
     final recorded =
-        AppConfig.showRecordingUi &&
+        (AppConfig.showRecordingUi || session.fromVideo) &&
         session.recordingPhase == RecordingPhase.complete;
-    final latest = recorded ? session.recordedLatest : session.latest;
+    // A scrubbed video shows the frame on screen; otherwise the last one.
+    final latest = !recorded
+        ? session.latest
+        : session.fromVideo && session.latest?.tracked == true
+        ? session.latest
+        : session.recordedLatest;
     final samples = controller.telemetry.samples.toList(growable: false);
 
     return ListView(
@@ -166,7 +171,9 @@ class _TelemetryPanelState extends ConsumerState<TelemetryPanel> {
                       ),
                     ),
                     Text(
-                      'Last ${AppConfig.telemetryWindow.inSeconds} s',
+                      recorded
+                          ? 'Whole run'
+                          : 'Last ${AppConfig.telemetryWindow.inSeconds} s',
                       style: AppType.readoutSmall.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),

@@ -72,7 +72,14 @@ class TelemetryChart extends StatelessWidget {
       );
     }
 
-    final now = samples.last.t;
+    // A recorded run is drawn whole, from its first sample: a short drop
+    // would be a sliver at the edge of the live window.
+    final now = recorded ? samples.first.t : samples.last.t;
+    final window = recorded
+        ? _niceSpan(samples.last.t - samples.first.t)
+        : _window;
+    final minX = recorded ? 0.0 : -window;
+    final maxX = recorded ? window : 0.0;
     final xs = <FlSpot>[];
     final ys = <FlSpot>[];
     double? previousT;
@@ -118,8 +125,8 @@ class TelemetryChart extends StatelessWidget {
         child: LineChart(
           duration: Duration.zero,
           LineChartData(
-            minX: -_window,
-            maxX: 0,
+            minX: minX,
+            maxX: maxX,
             minY: range.min,
             maxY: range.max,
             clipData: const FlClipData.all(),
@@ -127,7 +134,7 @@ class TelemetryChart extends StatelessWidget {
             borderData: FlBorderData(show: false),
             gridData: FlGridData(
               drawVerticalLine: true,
-              verticalInterval: _window / 2,
+              verticalInterval: window / 2,
               horizontalInterval: range.step,
               getDrawingHorizontalLine: (value) => FlLine(
                 color: value == 0
@@ -160,13 +167,13 @@ class TelemetryChart extends StatelessWidget {
                 sideTitles: SideTitles(
                   showTitles: true,
                   reservedSize: 22,
-                  interval: _window / 2,
+                  interval: window / 2,
                   getTitlesWidget: (value, meta) => SideTitleWidget(
                     meta: meta,
                     child: Text(
-                      value == 0
-                          ? (recorded ? 'end' : 'now')
-                          : '${value.round()} s',
+                      value == 0 && !recorded
+                          ? 'now'
+                          : '${value.toStringAsFixed(window < 2 ? (window < 0.2 ? 2 : 1) : 0)} s',
                       style: tickStyle,
                     ),
                   ),
@@ -178,6 +185,16 @@ class TelemetryChart extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// The smallest 1, 2 or 5 times a power of ten that holds [span].
+  static double _niceSpan(double span) {
+    if (span <= 0) return 0.1;
+    final power = math.pow(10, (math.log(span) / math.ln10).floor());
+    for (final m in [1, 2, 5, 10]) {
+      if (m * power >= span - 1e-9) return (m * power).toDouble();
+    }
+    return 10.0 * power;
   }
 
   static bool _onTick(double value, double step) {

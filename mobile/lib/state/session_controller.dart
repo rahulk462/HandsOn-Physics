@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,11 +13,14 @@ import '../services/network/recorded_analysis.dart';
 import '../services/network/capture_export.dart';
 import '../models/physics_state.dart';
 import '../models/session_config.dart';
+import '../models/video_timing.dart';
 import '../services/camera/frame_source_factory.dart';
+import '../services/camera/video_file_source.dart';
 import '../services/network/physics_socket.dart';
 import 'calibration_controller.dart';
 import 'experiment_settings.dart';
 import 'telemetry_buffer.dart';
+import 'video_input.dart';
 
 enum SessionPhase { idle, starting, running, paused, failed }
 
@@ -37,6 +41,7 @@ class SessionState {
     this.recordingProgress = 0,
     this.recordingMessage,
     this.recordedLatest,
+    this.fromVideo = false,
   });
 
   final SessionPhase phase;
@@ -67,6 +72,10 @@ class SessionState {
   final double recordingProgress;
   final String? recordingMessage;
   final PhysicsState? recordedLatest;
+
+  /// The session plays a video file instead of streaming the camera.
+  final bool fromVideo;
+
   bool get recordingBusy =>
       recordingPhase == RecordingPhase.recording ||
       recordingPhase == RecordingPhase.analyzing;
@@ -90,6 +99,7 @@ class SessionState {
     double? recordingProgress,
     String? recordingMessage,
     PhysicsState? recordedLatest,
+    bool? fromVideo,
   }) => SessionState(
     phase: phase ?? this.phase,
     connection: connection ?? this.connection,
@@ -107,6 +117,7 @@ class SessionState {
     recordingProgress: recordingProgress ?? this.recordingProgress,
     recordingMessage: recordingMessage ?? this.recordingMessage,
     recordedLatest: recordedLatest ?? this.recordedLatest,
+    fromVideo: fromVideo ?? this.fromVideo,
   );
 }
 
@@ -296,6 +307,10 @@ class SessionController extends Notifier<SessionState> {
       'Camera ready in ${opening.elapsedMilliseconds} ms, frames '
       '${frameSize ?? '$fallbackFrameSize (assumed, none reported yet)'}',
     );
+    if (activeVideo(_camera) case final video?) {
+      _startVideo(video, frameSize ?? fallbackFrameSize);
+      return;
+    }
     state = state.copyWith(
       phase: SessionPhase.running,
       frameSize: frameSize ?? fallbackFrameSize,
@@ -318,7 +333,7 @@ class SessionController extends Notifier<SessionState> {
   }
 
   void resume() {
-    if (state.recordingBusy) return;
+    if (state.recordingBusy || state.fromVideo) return;
     if (state.phase == SessionPhase.paused) {
       if (state.recordingPhase != RecordingPhase.idle) {
         telemetry.clear();
@@ -485,6 +500,180 @@ class SessionController extends Notifier<SessionState> {
 
   bool get canRetryRecordedAnalysis => _recordedSequence != null;
 
+  /// The video being analyzed, while the session plays one.
+  VideoFileSource? _video;
+
+  /// Most frames one video analysis sends. Each takes a network round
+  /// trip, so this keeps a run to a minute or two on the hosted backend.
+  static const maxVideoFrames = 300;
+
+  /// Most real time one analysis covers: what the charts hold.
+  static Duration get maxVideoSpan => AppConfig.telemetryWindow;
+
+  /// A video session is paused from the start: frames go to the backend
+  /// only when the student asks for an analysis, never live.
+  void _startVideo(VideoFileSource video, FrameSize frameSize) {
+    _video = video;
+    video.position.addListener(_onVideoPosition);
+    log.i('Video session: ${video.fileName}, nothing streams until analysis');
+    state = state.copyWith(
+      phase: SessionPhase.paused,
+      frameSize: frameSize,
+      fromVideo: true,
+      latest: const PhysicsState(
+        frameId: -1,
+        t: 0,
+        tracked: false,
+        trackingStatus: 'video',
+      ),
+    );
+  }
+
+  /// Sends the video's frames from the selected one onward through the
+  /// same analysis as a recorded capture, timestamped in real time.
+  Future<void> analyzeVideo() async {
+    final video = _video;
+    final input = ref.read(videoInputProvider);
+    if (video == null || input == null || state.recordingBusy) return;
+    final calibration = ref.read(calibrationProvider);
+    final selection = calibration.selectionFrame;
+    if (selection == null ||
+        calibration.pxPerM == null ||
+        !calibration.selectionConfirmed) {
+      state = state.copyWith(
+        recordingPhase: RecordingPhase.failed,
+        recordingMessage:
+            'Set the ruler and confirm the object in setup first.',
+      );
+      return;
+    }
+    final timing = input.timing;
+    final epoch = ++_recordingEpoch;
+    final start = selection.captureTime;
+    final end = math.min(
+      video.duration,
+      start + timing.videoTime(maxVideoSpan.inMicroseconds / 1e6),
+    );
+    _recordedConfig = _config();
+    _recordedSequence = null;
+    _recordedAt = DateTime.now().toUtc();
+    _recordedRuler = {
+      'start': calibration.rulerStart?.toJson(),
+      'end': calibration.rulerEnd?.toJson(),
+      'length_m': calibration.rulerLengthM,
+    };
+    _recordedObservations.clear();
+    _recordedAnalysisError = null;
+    log.i(
+      'Analyzing video ${video.fileName} from ${start.toStringAsFixed(3)} s '
+      'to ${end.toStringAsFixed(3)} s, $timing',
+    );
+    state = state.copyWith(
+      recordingPhase: RecordingPhase.recording,
+      recordingProgress: 0,
+      recordingMessage: null,
+    );
+    try {
+      final frames = await video.extractFrames(
+        from: start,
+        to: end,
+        fileFps: timing.fileFps,
+        maxFrames: maxVideoFrames,
+        cancelled: () => !ref.mounted || epoch != _recordingEpoch,
+        progress: (p) {
+          if (ref.mounted && epoch == _recordingEpoch) {
+            state = state.copyWith(recordingProgress: p.clamp(0, 1));
+          }
+        },
+      );
+      if (!ref.mounted || epoch != _recordingEpoch) return;
+      if (frames.length < 4) {
+        throw StateError(
+          'Too few frames after the selected one. Select the object '
+          'earlier in the video',
+        );
+      }
+      // From here on, every time is real time: what physics needs.
+      _recordedSelection = realTimeFrame(selection, timing);
+      _recordedSequence = RecordedSequence([
+        for (final frame in frames) realTimeFrame(frame, timing),
+      ]);
+      log.i(
+        'Read ${frames.length} video frames, '
+        '${_recordedSequence!.fps.toStringAsFixed(1)} real FPS',
+      );
+      await retryRecordedAnalysis();
+      // Back to where the motion starts, ready to scrub through it.
+      if (ref.mounted && epoch == _recordingEpoch) await video.seek(start);
+      if (ref.mounted && epoch == _recordingEpoch) _onVideoPosition();
+    } catch (error) {
+      if (ref.mounted && epoch == _recordingEpoch) {
+        state = state.copyWith(
+          recordingPhase: RecordingPhase.failed,
+          recordingMessage: '$error',
+        );
+      }
+    }
+  }
+
+  /// [frame] with its video time turned into real time.
+  static EncodedFrame realTimeFrame(EncodedFrame frame, VideoTiming timing) =>
+      EncodedFrame(
+        jpeg: frame.jpeg,
+        size: frame.size,
+        captureTime: timing.realTime(frame.captureTime),
+        encodeMs: frame.encodeMs,
+      );
+
+  /// Shows the measurement for the frame on screen, so scrubbing the
+  /// analyzed video moves the arrows with it.
+  void _onVideoPosition() {
+    final video = _video;
+    final input = ref.read(videoInputProvider);
+    if (!ref.mounted ||
+        video == null ||
+        input == null ||
+        state.recordingPhase != RecordingPhase.complete) {
+      return;
+    }
+    final shown = measurementAt(
+      _recordedObservations,
+      input.timing.realTime(video.position.value),
+      tolerance: 0.6 / input.timing.realFps,
+    );
+    if (identical(shown, state.latest)) return;
+    state = state.copyWith(
+      // The readouts redraw on a telemetry change.
+      telemetryVersion: state.telemetryVersion + 1,
+      latest:
+          shown ??
+          PhysicsState(
+            frameId: -1,
+            t: input.timing.realTime(video.position.value),
+            tracked: false,
+            trackingStatus: 'not analyzed',
+          ),
+    );
+  }
+
+  /// The observation at [realTime], within [tolerance] seconds, if any.
+  static PhysicsState? measurementAt(
+    List<PhysicsState> observations,
+    double realTime, {
+    required double tolerance,
+  }) {
+    PhysicsState? best;
+    var bestGap = tolerance;
+    for (final observation in observations) {
+      final gap = (observation.t - realTime).abs();
+      if (gap <= bestGap) {
+        best = observation;
+        bestGap = gap;
+      }
+    }
+    return best;
+  }
+
   bool get canExportRecording =>
       !state.recordingBusy &&
       _recordedSequence != null &&
@@ -547,6 +736,7 @@ class SessionController extends Notifier<SessionState> {
       recordingProgress: state.recordingProgress,
       recordingMessage: state.recordingMessage,
       recordedLatest: state.recordedLatest,
+      fromVideo: state.fromVideo,
     );
   }
 
@@ -1005,6 +1195,8 @@ class SessionController extends Notifier<SessionState> {
 
   void _teardown() {
     _recordingEpoch++;
+    _video?.position.removeListener(_onVideoPosition);
+    _video = null;
     _recordedAnalyzer.cancel();
     _setLocalEstimates(false);
     _stopSocket();

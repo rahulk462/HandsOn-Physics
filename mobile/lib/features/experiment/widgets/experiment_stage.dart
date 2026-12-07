@@ -51,6 +51,8 @@ class ExperimentStage extends ConsumerWidget {
       _ => null,
     };
 
+    final fit = session.fromVideo ? BoxFit.contain : BoxFit.cover;
+
     return ClipRect(
       child: Stack(
         fit: StackFit.expand,
@@ -63,8 +65,8 @@ class ExperimentStage extends ConsumerWidget {
             state: session.latest,
             frameSize: session.frameSize ?? SessionController.fallbackFrameSize,
             massKg: settings.massKg,
-            // The camera preview always fills its box this way.
-            fit: BoxFit.cover,
+            // The camera fills its box; a video shows whole.
+            fit: fit,
             layers: arDisplay == null ? layers : OverlayLayers.none,
             // On the ball between replies, with the 3D arrows.
             liveBox: arDisplay?.followedBox,
@@ -92,7 +94,7 @@ class ExperimentStage extends ConsumerWidget {
               frameSize:
                   session.frameSize ?? SessionController.fallbackFrameSize,
               massKg: settings.massKg,
-              fit: BoxFit.cover,
+              fit: fit,
               layers: OverlayLayers(
                 velocity: settings.showVelocity,
                 acceleration: false,

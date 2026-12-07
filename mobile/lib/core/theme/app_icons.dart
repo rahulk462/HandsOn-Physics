@@ -23,6 +23,7 @@ abstract final class AppIcons {
   static const circle = IconData(0xe18a, fontFamily: _family);
   static const copy = IconData(0xe1ca, fontFamily: _family);
   static const crosshair = IconData(0xe1d6, fontFamily: _family);
+  static const filmStrip = IconData(0xe792, fontFamily: _family);
   static const gear = IconData(0xe270, fontFamily: _family);
   static const info = IconData(0xe2ce, fontFamily: _family);
   static const minus = IconData(0xe32a, fontFamily: _family);
@@ -31,8 +32,11 @@ abstract final class AppIcons {
   static const plugs = IconData(0xeb56, fontFamily: _family);
   static const plus = IconData(0xe3d4, fontFamily: _family);
   static const ruler = IconData(0xe6b8, fontFamily: _family);
+  static const skipBack = IconData(0xe5a4, fontFamily: _family);
+  static const skipForward = IconData(0xe5a6, fontFamily: _family);
   static const sliders = IconData(0xe432, fontFamily: _family);
   static const target = IconData(0xe47c, fontFamily: _family);
+  static const uploadSimple = IconData(0xe4be, fontFamily: _family);
   static const warning = IconData(0xe4e0, fontFamily: _family);
   static const wifiHigh = IconData(0xe4ea, fontFamily: _family);
   static const wifiSlash = IconData(0xe4f2, fontFamily: _family);
