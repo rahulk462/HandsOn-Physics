@@ -2,11 +2,13 @@ import '../models/experiment_mode.dart';
 import '../models/physics_state.dart';
 import '../state/telemetry_buffer.dart';
 import '../state/theory_check.dart';
+import 'circular_motion.dart';
 import 'collision.dart';
 import 'experiment.dart';
 import 'free_fall.dart';
 import 'pendulum.dart';
 import 'ramp.dart';
+import 'rotation.dart';
 
 export 'experiment.dart';
 
@@ -19,6 +21,8 @@ const List<Experiment> experiments = [
   Ramp(),
   Pendulum(),
   Collision(),
+  CircularMotion(),
+  Rotation(),
 ];
 
 /// The experiment for [mode].

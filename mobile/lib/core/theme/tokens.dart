@@ -37,6 +37,9 @@ abstract final class AppColors {
   static const potential = forceComponent;
   static const thermal = Color(0xFF8A96A1);
 
+  /// Spin energy of a rolling body: still kinetic, so a paler velocity green.
+  static const rotational = Color(0xFF9BE3BC);
+
   /// Translucent graphite for chrome floating over the camera feed.
   static const scrim = Color(0xCC15191D);
 }

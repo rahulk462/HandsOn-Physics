@@ -304,7 +304,8 @@ class _LaboratoryExhibitState extends State<LaboratoryExhibit>
             ] else ...[
               const _Legend('Net force', AppColors.forceNet),
               _Legend(
-                widget.mode == ExperimentMode.ramp
+                widget.mode == ExperimentMode.ramp ||
+                        widget.mode == ExperimentMode.rotation
                     ? 'Weight components / contact forces'
                     : 'Applied forces',
                 AppColors.forceComponent,

@@ -10,6 +10,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../experiments/catalog.dart';
 import '../../../models/experiment_mode.dart';
 import '../../../models/physics_state.dart';
+import '../../../models/rolling_shape.dart';
 import '../../../state/experiment_settings.dart';
 import '../../../state/session_controller.dart';
 import '../../../state/theory_check.dart';
@@ -113,6 +114,10 @@ class _TelemetryPanelState extends ConsumerState<TelemetryPanel> {
         const SizedBox(height: AppSpace.md),
         if (settings.mode == ExperimentMode.ramp) ...[
           _BodyPicker(sliding: settings.slidingBody),
+          const SizedBox(height: AppSpace.md),
+        ],
+        if (settings.mode == ExperimentMode.rotation) ...[
+          _ShapePicker(shape: settings.rollingShape),
           const SizedBox(height: AppSpace.md),
         ],
         // Current measurements lead the panel; visibility controls follow.
@@ -435,6 +440,55 @@ class _Readouts extends StatelessWidget {
           spokenUnit: 'metres',
         ),
       ],
+      if (mode == ExperimentMode.circularMotion) ...[
+        _Readout(
+          symbol: 'r',
+          spoken: 'Radius',
+          value: extra('radius_m'),
+          unit: 'm',
+          spokenUnit: 'metres',
+          decimals: 3,
+        ),
+        _Readout(
+          symbol: 'ω',
+          spoken: 'Angular speed',
+          value: extra('omega_rad_s'),
+          unit: 'rad/s',
+          spokenUnit: 'radians per second',
+        ),
+        _Readout(
+          symbol: 'T',
+          spoken: 'Time for one turn',
+          value: extra('period_s'),
+          unit: 's',
+          spokenUnit: 'seconds',
+        ),
+        _Readout(
+          symbol: 'v²/r',
+          color: AppColors.acceleration,
+          spoken: 'Predicted acceleration',
+          value: extra('centripetal_model_mps2'),
+          unit: 'm/s²',
+          spokenUnit: 'metres per second squared',
+        ),
+      ],
+      if (mode == ExperimentMode.rotation) ...[
+        _Readout(
+          symbol: 'θ',
+          spoken: 'Ramp angle',
+          value: extra('angle_deg'),
+          unit: '°',
+          spokenUnit: 'degrees',
+          decimals: 1,
+        ),
+        _Readout(
+          symbol: 'I/mR²',
+          spoken: 'Measured inertia',
+          value: extra('inertia_factor_measured'),
+          unit: '',
+          spokenUnit: '',
+        ),
+      ],
       if (mode == ExperimentMode.collision) ...[
         _Readout(
           symbol: 'p',
@@ -604,6 +658,44 @@ class _BodyPicker extends ConsumerWidget {
             selected: sliding,
             onTap: () => c.setSlidingBody(true),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The rolling race's shape, so the model knows its I / (mR²).
+class _ShapePicker extends ConsumerWidget {
+  const _ShapePicker({required this.shape});
+
+  final RollingShape shape;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ref.read(experimentSettingsProvider.notifier);
+    Widget choice(RollingShape s) => Expanded(
+      child: _Choice(
+        label: s.shortLabel,
+        selected: s == shape,
+        onTap: () => c.setRollingShape(s),
+      ),
+    );
+    return Column(
+      children: [
+        Row(
+          children: [
+            choice(RollingShape.hoop),
+            const SizedBox(width: AppSpace.sm),
+            choice(RollingShape.cylinder),
+          ],
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Row(
+          children: [
+            choice(RollingShape.sphere),
+            const SizedBox(width: AppSpace.sm),
+            choice(RollingShape.shell),
+          ],
         ),
       ],
     );

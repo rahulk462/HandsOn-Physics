@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'experiment_mode.dart';
 import 'physics_state.dart';
+import 'rolling_shape.dart';
 import 'vec2.dart';
 
 /// Pixel dimensions of the JPEG frames we stream.
@@ -41,6 +42,7 @@ class SessionConfig {
     this.debugTracking = false,
     this.initializationRequired = false,
     this.slidingBody = false,
+    this.rollingShape = RollingShape.cylinder,
   });
 
   final ExperimentMode mode;
@@ -65,6 +67,9 @@ class SessionConfig {
   /// friction and thermal energy.
   final bool slidingBody;
 
+  /// Rolling race only: the shape rolling, for its I / (mR²).
+  final RollingShape rollingShape;
+
   Map<String, dynamic> toJson() => {
     'type': 'config',
     'mode': mode.wireName,
@@ -83,6 +88,7 @@ class SessionConfig {
     'second_target_bbox': secondTargetBbox?.toJson(),
     'frame_size': frameSize.toJson(),
     if (mode == ExperimentMode.ramp) 'sliding_body': slidingBody,
+    if (mode == ExperimentMode.rotation) 'rolling_shape': rollingShape.wireName,
     if (debugTracking) 'debug_tracking': true,
     if (initializationRequired) 'initialization_required': true,
   };

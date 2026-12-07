@@ -11,6 +11,7 @@ import 'package:hands_on_physics/features/learn/learn_screen.dart';
 import 'package:hands_on_physics/features/settings/backend_url.dart';
 import 'package:hands_on_physics/models/experiment_mode.dart';
 import 'package:hands_on_physics/models/session_config.dart';
+import 'package:hands_on_physics/models/rolling_shape.dart';
 import 'package:hands_on_physics/services/camera/frame_source.dart';
 import 'package:hands_on_physics/models/vec2.dart';
 import 'package:hands_on_physics/models/physics_state.dart';
@@ -505,6 +506,56 @@ void main() {
 
     expect(find.text('a = g sin θ'), findsOneWidget);
     expect(find.text('Friction coefficient'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
+
+  testWidgets('rolling race picks a shape and circular motion shows radius', (
+    tester,
+  ) async {
+    final container = await pumpApp(tester, at: Routes.experiment);
+    container
+        .read(experimentSettingsProvider.notifier)
+        .setMode(ExperimentMode.rotation);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Measured inertia'), findsOneWidget);
+    await tester.tap(find.text('Hoop'));
+    await tester.pump();
+    expect(
+      container.read(experimentSettingsProvider).rollingShape,
+      RollingShape.hoop,
+    );
+    final model = find.text('a = g sin θ / (1 + 1/2)');
+    await tester.scrollUntilVisible(
+      model,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(TelemetryPanel),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(model, findsOneWidget);
+
+    // Back to the top of the panel for the circular motion readouts.
+    await tester.scrollUntilVisible(
+      find.text('Measured inertia'),
+      -200,
+      scrollable: find
+          .descendant(
+            of: find.byType(TelemetryPanel),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+
+    container
+        .read(experimentSettingsProvider.notifier)
+        .setMode(ExperimentMode.circularMotion);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Radius'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await unmount(tester);
   });

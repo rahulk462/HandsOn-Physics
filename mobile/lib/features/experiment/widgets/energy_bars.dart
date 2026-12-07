@@ -4,8 +4,8 @@ import '../../../core/theme/tokens.dart';
 import '../../../models/physics_state.dart';
 import 'physics_symbol.dart';
 
-/// The energy audit: kinetic, gravitational potential and thermal energy as
-/// one stacked bar, so you can watch energy move between them while the
+/// The energy audit: kinetic, gravitational potential and thermal energy
+/// (and spin energy for a rolling body) as one stacked bar, so you can watch energy move between them while the
 /// total stays (nearly) the same.
 class EnergyBars extends StatelessWidget {
   const EnergyBars({super.key, required this.energy});
@@ -18,6 +18,8 @@ class EnergyBars extends StatelessWidget {
     final e = energy;
     final parts = [
       _Part('K', '', 'Kinetic', AppColors.kinetic, e?.kinetic),
+      if (e?.rotational != null)
+        _Part('K', 'rot', 'Spin', AppColors.rotational, e?.rotational),
       _Part('U', 'g', 'Potential', AppColors.potential, e?.potential),
       _Part('E', 'th', 'Thermal', AppColors.thermal, e?.thermal),
     ];

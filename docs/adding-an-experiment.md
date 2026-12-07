@@ -1,8 +1,8 @@
 # Adding an experiment
 
 The app keeps everything it knows about an experiment in one file under
-`mobile/lib/experiments/`. Circular motion, rotation, momentum, energy,
-optics and waves are queued; each one follows these steps.
+`mobile/lib/experiments/`. Each new one (circular motion and the rolling
+race were added this way) follows these steps.
 
 ## In the app (`mobile/`)
 
@@ -29,7 +29,10 @@ optics and waves are queued; each one follows these steps.
 
 Readouts that only make sense for one experiment (the ramp's angle, the
 pendulum's length) still live in `telemetry_panel.dart`. Add yours there
-if the backend sends new `extras`.
+if the backend sends new `extras`. A choice the student makes during the
+run, such as the ramp's block or ball and the rolling race's shape, also
+goes there, with a field in `ExperimentSettings` and `SessionConfig` so
+the backend hears about it.
 
 ## In the backend
 
