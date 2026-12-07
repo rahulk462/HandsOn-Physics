@@ -173,7 +173,7 @@ TheoryCheck wavesCheck({
 
 const _lesson = Lesson(
   id: 'waves',
-  number: '09',
+  number: '07',
   mode: ExperimentMode.waves,
   title: 'Standing waves',
   summary:

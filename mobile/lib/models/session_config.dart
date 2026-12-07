@@ -41,6 +41,7 @@ class SessionConfig {
     this.debugTracking = false,
     this.initializationRequired = false,
     this.slidingBody = false,
+    this.collisionMassesKg,
   });
 
   final ExperimentMode mode;
@@ -65,6 +66,9 @@ class SessionConfig {
   /// friction and thermal energy.
   final bool slidingBody;
 
+  /// Momentum only: the masses of the first and second object, in kg.
+  final (double, double)? collisionMassesKg;
+
   Map<String, dynamic> toJson() => {
     'type': 'config',
     'mode': mode.wireName,
@@ -83,6 +87,8 @@ class SessionConfig {
     'second_target_bbox': secondTargetBbox?.toJson(),
     'frame_size': frameSize.toJson(),
     if (mode == ExperimentMode.ramp) 'sliding_body': slidingBody,
+    if (collisionMassesKg case (final first, final second))
+      'collision_masses_kg': [first, second],
     if (debugTracking) 'debug_tracking': true,
     if (initializationRequired) 'initialization_required': true,
   };

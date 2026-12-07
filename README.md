@@ -32,7 +32,7 @@ print(result.to_dict())
 
 With an experiment `mode` configured, the live backend reads Dev 2's
 calibrated positions and returns a `state` message per processed frame. The
-physics session supports `free_fall`, `ramp`, `pendulum`, and `collision`.
+physics session supports `free_fall`, `ramp`, `pendulum`, `collision`, `momentum` and `energy`.
 Model-derived forces are distinct from measured acceleration.
 
 Run the tests with:

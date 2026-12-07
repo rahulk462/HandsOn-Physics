@@ -28,7 +28,9 @@ DETECTORS = ("color", "motion", "mediapipe", "both")
 # to count as moving, and a rival must move twice as much as the current target to take over.
 AUTO_TARGET_WINDOW = 15
 AUTO_TARGET_MIN_MOTION = 10.0
-EXPERIMENT_MODES = ("free_fall", "ramp", "pendulum", "collision")
+EXPERIMENT_MODES = ("free_fall", "ramp", "pendulum", "collision", "momentum", "energy")
+# Modes that follow two selected objects (the target and second_target_px).
+TWO_OBJECT_MODES = ("collision", "momentum")
 # Settings the app sends in its config message (docs/protocol.md). The CV engine uses
 # px_per_m (calibration fallback) and target_px (which object to follow); the rest is
 # kept for the physics stage. iOS ARKit clients may also send ar_plane, the surface the
@@ -181,10 +183,10 @@ class TrackingPipeline:
 
     @property
     def follows_second(self) -> bool:
-        """Whether a second selected object is followed: only in collision mode, next to
-        the first selection."""
+        """Whether a second selected object is followed: only in a two-object mode,
+        next to the first selection."""
         s = self.session
-        return s["mode"] == "collision" and s["target_px"] is not None and s["second_target_px"] is not None
+        return s["mode"] in TWO_OBJECT_MODES and s["target_px"] is not None and s["second_target_px"] is not None
 
     def apply_config(self, message: dict) -> dict:
         """Handle a {"type": "config"} message. Detector keys (see PipelineConfig) retune
@@ -253,7 +255,7 @@ class TrackingPipeline:
         following = tap is not None and not self._pending_selection and self._manual.original is not None
         second_tap = self.session["second_target_px"] if self.follows_second else None
         second_following = second_tap is not None and not self._second_pending and self._second.original is not None
-        need_detectors = self.session["mode"] == "collision" and not second_following
+        need_detectors = self.session["mode"] in TWO_OBJECT_MODES and not second_following
         detections = [] if following and not need_detectors else self.detect(frame)
         selected = []
         if tap is not None:

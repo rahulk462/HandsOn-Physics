@@ -1,4 +1,4 @@
-"""Model-derived forces and energy for the four experiment modes.
+"""Model-derived forces and energy for each experiment mode.
 
 Measured velocity and acceleration come from :mod:`kinematics`. These helpers
 only add quantities justified by the selected model and available geometry.
@@ -39,13 +39,15 @@ def motion_model(
     kinetic = 0.5 * mass_kg * velocity.magnitude**2
     energy = {"kinetic": kinetic}
 
-    if mode in ("free_fall", "ramp", "pendulum"):
+    # Energy is a cart on a ramp, so it shares the ramp's forces.
+    ramp_like = mode in ("ramp", "energy")
+    if mode in ("free_fall", "ramp", "pendulum", "energy"):
         forces.append(_force("gravity", 0.0, -mass_kg * GRAVITY_MPS2))
 
-    if mode in ("free_fall", "ramp"):
+    if mode in ("free_fall", "ramp", "energy"):
         energy["potential"] = mass_kg * GRAVITY_MPS2 * position.y
 
-    if mode == "ramp" and settings.get("ramp_angle_deg") is not None:
+    if ramp_like and settings.get("ramp_angle_deg") is not None:
         angle = radians(float(settings["ramp_angle_deg"]))
         # Positive angle is a ramp rising toward +X. A negative angle rises
         # toward -X. The plane's normal points upward.
@@ -106,7 +108,7 @@ def motion_model(
         # should show it only for a run that begins before the body moves.
         energy["thermal"] = max(0.0, initial_energy_j - current)
 
-    if mode == "collision":
+    if mode in ("collision", "momentum"):
         extras["momentum_x"] = mass_kg * velocity.x
         extras["momentum_y"] = mass_kg * velocity.y
 
@@ -154,4 +156,7 @@ def collision_metrics(
         "momentum_delta": momentum_after - momentum_before,
         "kinetic_before": kinetic_before,
         "kinetic_after": kinetic_after,
+        # The share of kinetic energy that survived: 1 for a perfectly elastic
+        # collision, less when some became heat, sound or bending.
+        "kinetic_retained": kinetic_after / kinetic_before if kinetic_before > 0 else 0.0,
     }
