@@ -410,6 +410,10 @@ class ErrorMessage extends ServerMessage {
 
   final String message;
 
+  /// The backend turned down the experiment mode: it runs an older build
+  /// than the app, from before that experiment existed.
+  bool get rejectsMode => message.contains('mode must be one of');
+
   /// Set when the error is about one frame (for example, it failed to decode).
   @override
   final int? frameId;

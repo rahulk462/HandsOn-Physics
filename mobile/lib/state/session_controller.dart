@@ -853,11 +853,14 @@ class SessionController extends Notifier<SessionState> {
             '${ack.status}: ${ack.reason}, frame ${ack.frameId}, capture ${selected.captureTime}',
           );
           if (ack.status != 'initialized') {
-            _onServerError(
-              ErrorMessage(
-                'Object initialization failed (${ack.reason}). Return to setup and retry selection.',
-              ),
-            );
+            // A rejected mode is the real cause; keep it on screen.
+            if (!(state.serverError?.rejectsMode ?? false)) {
+              _onServerError(
+                ErrorMessage(
+                  'Object initialization failed (${ack.reason}). Return to setup and retry selection.',
+                ),
+              );
+            }
             state = state.copyWith(phase: SessionPhase.failed);
             return;
           }

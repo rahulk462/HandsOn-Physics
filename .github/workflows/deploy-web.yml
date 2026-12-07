@@ -43,7 +43,13 @@ jobs:
       # Pages serves the site under /HandsOn-Physics/, not the domain root.
       # The rendering engine is bundled instead of loaded from gstatic.com,
       # so a school network that blocks Google's CDN still loads the app.
-      - run: flutter build web --release --no-web-resources-cdn --base-href /HandsOn-Physics/
+      # The backend address comes from the repository variable BACKEND_URL
+      # (Settings > Secrets and variables > Actions > Variables), for
+      # example wss://<your-service>.onrender.com/ws/frames. Without it the
+      # app keeps the default in lib/core/config/app_config.dart.
+      - run: flutter build web --release --no-web-resources-cdn --base-href /HandsOn-Physics/ ${BACKEND_URL:+--dart-define=BACKEND_URL=$BACKEND_URL}
+        env:
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
 
       - uses: actions/upload-pages-artifact@v3
         with:
