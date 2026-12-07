@@ -4,8 +4,10 @@ import '../state/telemetry_buffer.dart';
 import '../state/theory_check.dart';
 import 'circular_motion.dart';
 import 'collision.dart';
+import 'energy.dart';
 import 'experiment.dart';
 import 'free_fall.dart';
+import 'momentum.dart';
 import 'optics.dart';
 import 'pendulum.dart';
 import 'ramp.dart';
@@ -24,6 +26,8 @@ const List<Experiment> experiments = [
   Ramp(),
   Pendulum(),
   Collision(),
+  Momentum(),
+  Energy(),
   CircularMotion(),
   Rotation(),
   Waves(),

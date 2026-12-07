@@ -211,6 +211,7 @@ class SessionController extends Notifier<SessionState> {
         _startSocket(next.backendUrl);
       } else if (previous.mode != next.mode ||
           previous.massKg != next.massKg ||
+          previous.secondMassKg != next.secondMassKg ||
           previous.slidingBody != next.slidingBody ||
           previous.rollingShape != next.rollingShape) {
         _cancelRecording();
@@ -1005,7 +1006,7 @@ class SessionController extends Notifier<SessionState> {
       _followsSecond(calibration) ? calibration.second!.frame : null;
 
   bool _followsSecond(Calibration calibration) =>
-      ref.read(experimentSettingsProvider).mode == ExperimentMode.collision &&
+      ref.read(experimentSettingsProvider).mode.twoObjects &&
       calibration.selectionFrame != null &&
       (calibration.second?.confirmed ?? false);
 
@@ -1026,6 +1027,9 @@ class SessionController extends Notifier<SessionState> {
       initializationRequired: calibration.selectionFrame != null,
       slidingBody: settings.slidingBody,
       rollingShape: settings.rollingShape,
+      collisionMassesKg: settings.mode == ExperimentMode.momentum
+          ? (settings.massKg, settings.secondMassKg)
+          : null,
     );
   }
 
@@ -1110,6 +1114,8 @@ class SessionController extends Notifier<SessionState> {
       'backend': settings.backendUrl,
       'mode': settings.mode.wireName,
       'mass_kg': settings.massKg,
+      if (settings.mode == ExperimentMode.momentum)
+        'second_mass_kg': settings.secondMassKg,
       'px_per_m': calibration.pxPerM?.toStringAsFixed(1),
       'target_px': calibration.target,
       'camera': _camera.name,

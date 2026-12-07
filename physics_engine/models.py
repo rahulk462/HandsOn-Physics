@@ -45,14 +45,16 @@ def motion_model(
     kinetic = 0.5 * mass_kg * velocity.magnitude**2
     energy = {"kinetic": kinetic}
 
+    # Energy is a cart on a ramp and the rolling race a ramp too, so they share its forces.
     # Circular motion is filmed from above, so gravity points into the picture.
-    if mode in ("free_fall", "ramp", "pendulum", "rotation"):
+    ramp_like = mode in ("ramp", "energy", "rotation")
+    if mode in ("free_fall", "ramp", "pendulum", "energy", "rotation"):
         forces.append(_force("gravity", 0.0, -mass_kg * GRAVITY_MPS2))
 
-    if mode in ("free_fall", "ramp", "rotation"):
+    if mode in ("free_fall", "ramp", "energy", "rotation"):
         energy["potential"] = mass_kg * GRAVITY_MPS2 * position.y
 
-    if mode in ("ramp", "rotation") and settings.get("ramp_angle_deg") is not None:
+    if ramp_like and settings.get("ramp_angle_deg") is not None:
         angle = radians(float(settings["ramp_angle_deg"]))
         # Positive angle is a ramp rising toward +X. A negative angle rises
         # toward -X. The plane's normal points upward.
@@ -150,7 +152,7 @@ def motion_model(
         # should show it only for a run that begins before the body moves.
         energy["thermal"] = max(0.0, initial_energy_j - current)
 
-    if mode == "collision":
+    if mode in ("collision", "momentum"):
         extras["momentum_x"] = mass_kg * velocity.x
         extras["momentum_y"] = mass_kg * velocity.y
 
@@ -198,4 +200,7 @@ def collision_metrics(
         "momentum_delta": momentum_after - momentum_before,
         "kinetic_before": kinetic_before,
         "kinetic_after": kinetic_after,
+        # The share of kinetic energy that survived: 1 for a perfectly elastic
+        # collision, less when some became heat, sound or bending.
+        "kinetic_retained": kinetic_after / kinetic_before if kinetic_before > 0 else 0.0,
     }

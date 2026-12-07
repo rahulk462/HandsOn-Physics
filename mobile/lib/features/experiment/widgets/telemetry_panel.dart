@@ -211,7 +211,13 @@ class _TelemetryPanelState extends ConsumerState<TelemetryPanel> {
         const SizedBox(height: AppSpace.lg),
         Text('Energy', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: AppSpace.md),
-        EnergyBars(energy: latest?.tracked == true ? latest?.energy : null),
+        EnergyBars(
+          energy: latest?.tracked == true ? latest?.energy : null,
+          // On the energy ramp, heat and sound are what the cart lost.
+          thermalName: settings.mode == ExperimentMode.energy
+              ? 'Lost'
+              : 'Thermal',
+        ),
         const SizedBox(height: AppSpace.xl),
         // For when tracking goes wrong mid-experiment; out of the way of
         // the physics, so it lives at the end.
@@ -404,7 +410,7 @@ class _Readouts extends StatelessWidget {
         unit: 'm/s²',
         spokenUnit: 'metres per second squared',
       ),
-      if (mode == ExperimentMode.ramp)
+      if (mode == ExperimentMode.ramp || mode == ExperimentMode.energy)
         _Readout(
           symbol: 'θ',
           spoken: 'Ramp angle',
@@ -506,8 +512,68 @@ class _Readouts extends StatelessWidget {
           spokenUnit: '',
         ),
       ],
+      if (mode == ExperimentMode.momentum) ...[
+        for (final (subscript, spoken, key) in [
+          ('1', 'First object momentum', 'momentum_1_x'),
+          ('2', 'Second object momentum', 'momentum_2_x'),
+          ('total', 'Total momentum', 'momentum_total_x'),
+        ])
+          _Readout(
+            symbol: 'p',
+            subscript: subscript,
+            spoken: spoken,
+            value: extra(key),
+            unit: 'kg m/s',
+            spokenUnit: 'kilogram metres per second',
+            decimals: 3,
+            signed: true,
+          ),
+        _Readout(
+          symbol: 'e',
+          spoken: 'Restitution',
+          value: extra('restitution'),
+          unit: '',
+          spokenUnit: '',
+        ),
+        _Readout(
+          symbol: 'K',
+          spoken: 'Kinetic energy kept',
+          value: switch (extra('kinetic_retained')) {
+            final kept? => kept * 100,
+            null => null,
+          },
+          unit: '%',
+          spokenUnit: 'percent',
+          decimals: 0,
+        ),
+      ],
+      if (mode == ExperimentMode.energy) ...[
+        _Readout(
+          symbol: 'h',
+          spoken: 'Height above the bottom',
+          value: extra('height_m'),
+          unit: 'm',
+          spokenUnit: 'metres',
+          decimals: 3,
+        ),
+        _Readout(
+          symbol: 'E',
+          subscript: 'lost',
+          spoken: 'Energy lost',
+          value: switch (extra('energy_lost_fraction')) {
+            final lost? => lost * 100,
+            null => null,
+          },
+          unit: '%',
+          spokenUnit: 'percent',
+          decimals: 0,
+        ),
+      ],
     ];
 
+    final verdict = mode == ExperimentMode.momentum
+        ? collisionKind(extra('restitution'))
+        : null;
     return LayoutBuilder(
       builder: (context, constraints) {
         // Two columns keep the quantity names and instrument values readable.
@@ -519,12 +585,36 @@ class _Readouts extends StatelessWidget {
           runSpacing: AppSpace.md,
           children: [
             for (final item in items) SizedBox(width: width, child: item),
+            if (verdict != null)
+              SizedBox(
+                width: constraints.maxWidth,
+                child: Text(
+                  verdict,
+                  style: AppType.caption.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ),
           ],
         );
       },
     );
   }
 }
+
+/// What kind of collision a coefficient of restitution [e] means, in words.
+/// Measurements are noisy, so "elastic" and "stuck" allow a margin.
+String? collisionKind(double? e) => switch (e) {
+  null => null,
+  final e when e >= 0.9 =>
+    'Nearly elastic: the objects bounced apart and kept almost all their '
+        'kinetic energy.',
+  final e when e <= 0.1 =>
+    'Perfectly inelastic: the objects stuck together and moved as one.',
+  _ =>
+    'Inelastic: the objects bounced apart, but some kinetic energy became '
+        'heat, sound and bending.',
+};
 
 double? _magnitude(double? x, double? y) =>
     x == null || y == null ? null : math.sqrt(x * x + y * y);
@@ -537,11 +627,13 @@ class _Readout extends StatelessWidget {
     required this.unit,
     required this.spokenUnit,
     this.color,
+    this.subscript = '',
     this.decimals = 2,
     this.signed = false,
   });
 
   final String symbol;
+  final String subscript;
   final Color? color;
   final String spoken;
   final double? value;
@@ -588,6 +680,7 @@ class _Readout extends StatelessWidget {
               children: [
                 PhysicsSymbol(
                   symbol,
+                  subscript: subscript,
                   color: color ?? scheme.onSurface,
                   size: 17,
                 ),

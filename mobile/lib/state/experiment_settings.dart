@@ -11,6 +11,7 @@ class ExperimentSettings {
   const ExperimentSettings({
     this.mode = ExperimentMode.ramp,
     this.massKg = AppConfig.defaultMassKg,
+    this.secondMassKg = AppConfig.defaultMassKg,
     this.slidingBody = false,
     this.rollingShape = RollingShape.cylinder,
     this.showVelocity = true,
@@ -21,6 +22,10 @@ class ExperimentSettings {
 
   final ExperimentMode mode;
   final double massKg;
+
+  /// In a two-object experiment, the mass of the object marked second.
+  /// Only momentum sends it; collision uses [massKg] for both.
+  final double secondMassKg;
 
   /// On the ramp: a block that slides (true) or a ball that rolls (false).
   /// Only a sliding block has a friction coefficient and heat to report.
@@ -36,6 +41,7 @@ class ExperimentSettings {
   ExperimentSettings copyWith({
     ExperimentMode? mode,
     double? massKg,
+    double? secondMassKg,
     bool? slidingBody,
     RollingShape? rollingShape,
     bool? showVelocity,
@@ -45,6 +51,7 @@ class ExperimentSettings {
   }) => ExperimentSettings(
     mode: mode ?? this.mode,
     massKg: massKg ?? this.massKg,
+    secondMassKg: secondMassKg ?? this.secondMassKg,
     slidingBody: slidingBody ?? this.slidingBody,
     rollingShape: rollingShape ?? this.rollingShape,
     showVelocity: showVelocity ?? this.showVelocity,
@@ -67,6 +74,12 @@ class ExperimentSettingsController extends Notifier<ExperimentSettings> {
   void setMass(double kg) {
     state = state.copyWith(massKg: kg.clamp(0.001, 10.0));
     log.i('Mass set to ${state.massKg} kg');
+  }
+
+  /// The second object's mass, clamped like [setMass].
+  void setSecondMass(double kg) {
+    state = state.copyWith(secondMassKg: kg.clamp(0.001, 10.0));
+    log.i('Second mass set to ${state.secondMassKg} kg');
   }
 
   void setSlidingBody(bool sliding) {

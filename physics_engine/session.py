@@ -25,6 +25,70 @@ FORGET_AFTER_S = 0.5
 # still excludes older positions, so 30 and 60 fps are unchanged.
 FREE_FALL_MAX_SAMPLES = 128
 
+# Modes that follow two selected objects and report collision metrics. In momentum
+# mode the app sends both masses (collision_masses_kg), first for the object it
+# selected first (the target), then for the other one.
+TWO_OBJECT_MODES = ("collision", "momentum")
+# A closing or separating speed below this counts as none, m/s.
+COLLISION_SPEED_MPS = 0.05
+# How long after an impact the "after" velocities are read: about one smoothing
+# window, so they no longer blend in the approach.
+SETTLE_S = 0.25
+# Ramp-shaped modes: the angle comes from the direction of travel.
+RAMP_MODES = ("ramp", "energy", "rotation")
+
+
+class EnergyRun:
+    """Energy bookkeeping for one cart on a ramp (energy mode).
+
+    Height is measured from the lowest point the cart has reached since the session
+    started, so after one run down the ramp, its bottom is zero. A run starts from the
+    last moment the cart sat still, and energy lost is what the start had that kinetic
+    and potential energy no longer hold. Lost energy doesn't depend on where height
+    zero is, only potential energy does.
+    """
+
+    REST_MPS = 0.05
+    MOVING_MPS = 0.15
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self.floor_y: float | None = None
+        self.rest: tuple[float, float] | None = None  # (kinetic J, height m) at rest
+        self.start: tuple[float, float] | None = None  # the same, where this run began
+        self.moving = False
+
+    def update(self, mass_kg: float, y: float, speed: float) -> tuple[dict, dict]:
+        """``energy`` and ``extras`` for the cart at height ``y`` moving at ``speed``."""
+        self.floor_y = y if self.floor_y is None else min(self.floor_y, y)
+        kinetic = 0.5 * mass_kg * speed**2
+        if speed < self.REST_MPS:
+            self.moving = False
+            self.rest = (kinetic, y)
+        elif speed > self.MOVING_MPS and not self.moving:
+            self.moving = True
+            self.start = self.rest if self.rest is not None else (kinetic, y)
+        height = y - self.floor_y
+        energy = {"kinetic": kinetic, "potential": mass_kg * GRAVITY_MPS2 * height, "thermal": 0.0}
+        extras = {"height_m": height}
+        if self.start is not None:
+            start_kinetic, start_y = self.start
+            start_total = start_kinetic + mass_kg * GRAVITY_MPS2 * (start_y - self.floor_y)
+            # Picking the cart up adds energy; that isn't a loss, so it reads as none.
+            lost = max(0.0, start_kinetic + mass_kg * GRAVITY_MPS2 * (start_y - y) - kinetic)
+            energy["thermal"] = lost
+            extras.update({
+                "energy_start": start_total,
+                "energy_lost": lost,
+                "energy_lost_fraction": lost / start_total if start_total > 0 else 0.0,
+                # How fast it would go now had nothing been lost: all the potential
+                # energy it gave up, as kinetic energy.
+                "speed_no_loss": (2 * max(0.0, start_total - energy["potential"]) / mass_kg) ** 0.5,
+            })
+        return energy, extras
+
 # Circular motion fits its centre to this much of the path, seconds. A turntable at
 # 33 rpm turns about once in 1.8 s; a quarter turn is enough for a fit.
 CIRCLE_PATH_S = 2.5
@@ -49,6 +113,8 @@ class PhysicsSession:
         self._calibration: tuple | None = None
         self._pre_collision: tuple | None = None
         self._last_collision: dict | None = None
+        self._after_since: float | None = None
+        self._energy_run = EnergyRun()
         self.contacts = ContactTracker()
 
     def reset(self) -> None:
@@ -60,6 +126,8 @@ class PhysicsSession:
         self._last_seen.clear()
         self._pre_collision = None
         self._last_collision = None
+        self._after_since = None
+        self._energy_run.reset()
         self.contacts.reset()
 
     def process_frame(self, frame: dict, settings: dict | None = None) -> dict:
@@ -238,7 +306,7 @@ class PhysicsSession:
             target_id = int(target["id"])
             model_settings = dict(settings)
             model_settings["normal_from_contacts"] = contact_forces is not None
-            if mode in ("ramp", "rotation") and model_settings.get("ramp_angle_deg") is None:
+            if mode in RAMP_MODES and model_settings.get("ramp_angle_deg") is None:
                 model_settings["ramp_angle_deg"] = self.engines[target_id].trajectory_angle_deg()
             if mode == "pendulum" and pivot is not None:
                 model_settings["pendulum_pivot_m"] = pivot
@@ -253,10 +321,16 @@ class PhysicsSession:
                 target_result.position_m,
                 target_result.velocity_mps,
                 target_result.acceleration_mps2 if target_result.acceleration_valid else None,
-                mass,
+                _pair_masses(mode, settings, mass)[0],
                 model_settings,
                 energy_at_start,
             )
+            if mode == "energy":
+                energy, extras = self._energy_run.update(
+                    mass, target_result.position_m.y, target_result.speed_mps,
+                )
+                model["energy"] = energy
+                model["extras"].update(extras)
             state.update(model)
             if (
                 mode == "ramp" and settings.get("sliding_body")
@@ -272,7 +346,7 @@ class PhysicsSession:
             state["forces"] = state["forces"] + [_plain_force(f) for f in contact_forces.get(int(target["id"]), [])]
         _add_world_vectors(state, calibration.get("plane"))
 
-        if mode == "collision":
+        if mode in TWO_OBJECT_MODES:
             state["collision_objects"] = [
                 {
                     "id": obj["id"],
@@ -285,9 +359,11 @@ class PhysicsSession:
                 and int(obj["id"]) in results
                 and results[int(obj["id"])].velocity_valid
             ]
-            collision = self._update_collision(frame.get("objects", []), results, mass, settings)
+            collision = self._update_collision(frame.get("objects", []), results, mass, settings, timestamp)
             if collision is not None:
                 state["extras"].update(collision)
+            if mode == "momentum":
+                state["extras"].update(_live_momentum(frame.get("objects", []), results, mode, settings, mass))
 
         return state
 
@@ -301,8 +377,8 @@ class PhysicsSession:
         if mode in ("pendulum", "circular_motion"):
             return None
         gravity = gravity_in_plane(plane, settings.get("view"))
-        masses = settings.get("collision_masses_kg") if mode == "collision" else None
-        ids = sorted(results)
+        masses = _pair_masses(mode, settings, mass)
+        order = [int(o["id"]) for o in _pair_order(frame.get("objects", []), results)]
         shared = [s for s in (Surface.from_dict(d) for d in frame.get("surfaces", [])) if s is not None]
         support = plane_support(gravity)
         if support is not None:
@@ -313,9 +389,9 @@ class PhysicsSession:
             result = results.get(object_id)
             if result is None:
                 continue
-            # Collision masses go to the objects in ID order, as in _update_collision.
-            rank = ids.index(object_id)
-            body_mass = float(masses[rank]) if masses and len(masses) == 2 and rank < 2 else mass
+            # The pair's masses go to the target first, as in _update_collision.
+            rank = order.index(object_id) if object_id in order else 2
+            body_mass = masses[rank] if mode in TWO_OBJECT_MODES and rank < 2 else mass
             body = Body(
                 object_id, body_mass, result.position_m,
                 result.velocity_mps if result.velocity_valid else None,
@@ -324,7 +400,7 @@ class PhysicsSession:
             )
             bodies.append(body)
             own = [s for s in (Surface.from_dict(d) for d in obj.get("surfaces", [])) if s is not None]
-            if mode in ("ramp", "rotation") and obj.get("target"):
+            if mode in RAMP_MODES and obj.get("target"):
                 angle = settings.get("ramp_angle_deg")
                 if angle is None:
                     angle = self.engines[object_id].trajectory_angle_deg()
@@ -334,7 +410,7 @@ class PhysicsSession:
             self.contacts.learn_path(body, self.engines[object_id].recent_positions(), gravity)
         # Only objects the user cares about push on each other: the target, and in a
         # collision the other selected object. Background blobs would add phantom contacts.
-        if mode != "collision":
+        if mode not in TWO_OBJECT_MODES:
             bodies = [b for b in bodies if any(o.get("target") and int(o["id"]) == b.id for o in frame.get("objects", []))]
         return self.contacts.update(bodies, surfaces, gravity)
 
@@ -352,12 +428,17 @@ class PhysicsSession:
         return self._centers.get(object_id)
 
     def _update_collision(
-        self, objects: list[dict], results: dict[int, KinematicsResult], mass: float, settings: dict
+        self, objects: list[dict], results: dict[int, KinematicsResult], mass: float, settings: dict,
+        timestamp: float,
     ) -> dict | None:
-        available = sorted(
-            (obj for obj in objects if int(obj["id"]) in results and results[int(obj["id"])].velocity_valid),
-            key=lambda obj: obj["id"],
-        )
+        """Momentum and restitution of the last impact between the pair.
+
+        Velocities come from a smoothed fit over the last few frames, so around the
+        impact they blur before and after together. "Before" is the fastest approach
+        seen while the objects were close, and "after" is read once they have been
+        separating, or moving together after sticking, for SETTLE_S.
+        """
+        available = [obj for obj in _pair_order(objects, results) if results[int(obj["id"])].velocity_valid]
         if len(available) < 2:
             return self._last_collision
         a, b = available[:2]
@@ -373,21 +454,63 @@ class PhysicsSession:
         )
         contact_distance = (float(a.get("width_m") or 0.05) + float(b.get("width_m") or 0.05)) / 2
         near = distance <= max(0.15, 2.0 * contact_distance)
-        masses = settings.get("collision_masses_kg") or [mass, mass]
-        if len(masses) != 2:
-            return self._last_collision
-        if near and closing_speed > 0.05:
-            self._pre_collision = (ra.velocity_mps, rb.velocity_mps, axis, float(masses[0]), float(masses[1]))
-        elif near and closing_speed < -0.05 and self._pre_collision is not None:
-            ua, ub, before_axis, ma, mb = self._pre_collision
+        masses = _pair_masses(settings.get("mode"), settings, mass)
+        # Stuck together: no closing speed, but both still moving.
+        together = (
+            abs(closing_speed) <= COLLISION_SPEED_MPS
+            and min(ra.speed_mps, rb.speed_mps) > COLLISION_SPEED_MPS
+        )
+        if self._after_since is None:
+            if near and closing_speed > COLLISION_SPEED_MPS:
+                if self._pre_collision is None or closing_speed >= self._pre_collision[5]:
+                    self._pre_collision = (ra.velocity_mps, rb.velocity_mps, axis, masses[0], masses[1], closing_speed)
+            elif near and self._pre_collision is not None and (closing_speed < -COLLISION_SPEED_MPS or together):
+                self._after_since = timestamp
+        elif near and closing_speed > COLLISION_SPEED_MPS and not together and self._pre_collision is not None \
+                and closing_speed > 0.5 * self._pre_collision[5]:
+            # Approaching again before the reading settled: still the same impact.
+            self._after_since = None
+        elif timestamp - self._after_since >= SETTLE_S:
+            ua, ub, before_axis, ma, mb, _ = self._pre_collision
             try:
                 metrics = collision_metrics(ua, ub, ra.velocity_mps, rb.velocity_mps, ma, mb, before_axis)
             except ValueError:
                 metrics = None
             self._pre_collision = None
+            self._after_since = None
             if metrics is not None:
                 self._last_collision = metrics
         return self._last_collision
+
+def _pair_masses(mode: str | None, settings: dict, mass: float) -> tuple[float, float]:
+    """Masses of the target and the other object. Only the two-object modes use
+    collision_masses_kg; otherwise, or when it is missing, both get ``mass``."""
+    masses = settings.get("collision_masses_kg") if mode in TWO_OBJECT_MODES else None
+    if masses and len(masses) == 2:
+        return float(masses[0]), float(masses[1])
+    return mass, mass
+
+
+def _pair_order(objects: list[dict], results: dict[int, KinematicsResult]) -> list[dict]:
+    """Objects with a measurement, the target first (it carries the first mass), then
+    the rest by ID."""
+    return sorted(
+        (obj for obj in objects if int(obj["id"]) in results),
+        key=lambda obj: (not obj.get("target"), int(obj["id"])),
+    )
+
+
+def _live_momentum(
+    objects: list[dict], results: dict[int, KinematicsResult], mode: str, settings: dict, mass: float
+) -> dict:
+    """Each object's momentum along x (the track) and their total, while both are
+    measured. Signed, so an object moving left has negative momentum."""
+    pair = [obj for obj in _pair_order(objects, results) if results[int(obj["id"])].velocity_valid][:2]
+    if len(pair) < 2:
+        return {}
+    masses = _pair_masses(mode, settings, mass)
+    p1, p2 = (masses[i] * results[int(obj["id"])].velocity_mps.x for i, obj in enumerate(pair))
+    return {"momentum_1_x": p1, "momentum_2_x": p2, "momentum_total_x": p1 + p2}
 
 
 def _plain_force(force: dict) -> dict:

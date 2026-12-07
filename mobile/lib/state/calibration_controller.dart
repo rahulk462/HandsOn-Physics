@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/config/app_config.dart';
 import '../core/logging/debug_log.dart';
 import '../models/calibration.dart';
-import '../models/experiment_mode.dart';
 import '../models/physics_state.dart';
 import '../models/session_config.dart';
 import '../models/vec2.dart';
@@ -41,7 +40,7 @@ class CalibrationController extends Notifier<Calibration> {
   /// Whether a new selection marks the second object of a collision: the
   /// first is confirmed and the second is not yet.
   bool get choosingSecond =>
-      ref.read(experimentSettingsProvider).mode == ExperimentMode.collision &&
+      ref.read(experimentSettingsProvider).mode.twoObjects &&
       state.selectionConfirmed &&
       !(state.second?.confirmed ?? false);
 

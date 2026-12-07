@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hands_on_physics/core/theme/app_theme.dart';
+import 'package:hands_on_physics/core/config/app_config.dart';
+import 'package:hands_on_physics/models/experiment_mode.dart';
 import 'package:hands_on_physics/core/routing/router.dart';
 import 'package:hands_on_physics/features/calibration/widgets/calibration_stage.dart';
 import 'package:hands_on_physics/features/calibration/widgets/measurement_chrome.dart';
@@ -177,6 +179,29 @@ void main() {
     await tester.tap(find.byTooltip('Lighter'));
     await tester.pump();
     expect(container.read(experimentSettingsProvider).massKg, initial);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+  testWidgets('momentum asks for both masses', (tester) async {
+    final container = await open(tester, const Size(390, 844));
+    container
+        .read(experimentSettingsProvider.notifier)
+        .setMode(ExperimentMode.momentum);
+    await tester.pump();
+    expect(find.text('Enter both masses'), findsOneWidget);
+    expect(find.text('Mark the second object'), findsOneWidget);
+    final initial = container.read(experimentSettingsProvider).secondMassKg;
+    await tester.scrollUntilVisible(
+      find.byTooltip('Heavier').last,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.byTooltip('Heavier'), findsNWidgets(2));
+    await tester.tap(find.byTooltip('Heavier').last);
+    await tester.pump();
+    final settings = container.read(experimentSettingsProvider);
+    expect(settings.secondMassKg, greaterThan(initial));
+    expect(settings.massKg, AppConfig.defaultMassKg);
     expect(tester.takeException(), isNull);
     await close(tester);
   });

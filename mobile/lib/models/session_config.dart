@@ -43,6 +43,7 @@ class SessionConfig {
     this.initializationRequired = false,
     this.slidingBody = false,
     this.rollingShape = RollingShape.cylinder,
+    this.collisionMassesKg,
   });
 
   final ExperimentMode mode;
@@ -67,6 +68,9 @@ class SessionConfig {
   /// friction and thermal energy.
   final bool slidingBody;
 
+  /// Momentum only: the masses of the first and second object, in kg.
+  final (double, double)? collisionMassesKg;
+
   /// Rolling race only: the shape rolling, for its I / (mR²).
   final RollingShape rollingShape;
 
@@ -89,6 +93,8 @@ class SessionConfig {
     'frame_size': frameSize.toJson(),
     if (mode == ExperimentMode.ramp) 'sliding_body': slidingBody,
     if (mode == ExperimentMode.rotation) 'rolling_shape': rollingShape.wireName,
+    if (collisionMassesKg case (final first, final second))
+      'collision_masses_kg': [first, second],
     if (debugTracking) 'debug_tracking': true,
     if (initializationRequired) 'initialization_required': true,
   };
