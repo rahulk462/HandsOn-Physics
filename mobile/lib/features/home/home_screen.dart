@@ -133,7 +133,7 @@ class HomeScreen extends ConsumerWidget {
                     icon: const Icon(AppIcons.arrowRight, size: 18),
                     label: const Text('New to vectors? Start with the basics'),
                   ),
-                  if (canOpenVideoFiles)
+                  if (canOpenVideoFiles && item.lab == null)
                     TextButton.icon(
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
@@ -152,7 +152,9 @@ class HomeScreen extends ConsumerWidget {
                 onStart: () async {
                   // A video opened earlier gives way to the camera.
                   await ref.read(videoInputProvider.notifier).close();
-                  if (context.mounted) await context.push(Routes.calibrate);
+                  if (context.mounted) {
+                    await context.push(Routes.start(settings.mode));
+                  }
                 },
                 onLearn: () => context.push(
                   Routes.lesson(Lesson.forMode(settings.mode).id),

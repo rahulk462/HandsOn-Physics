@@ -13,6 +13,7 @@ abstract final class AppIcons {
   static const arrowLeft = IconData(0xe058, fontFamily: _family);
   static const arrowRight = IconData(0xe06c, fontFamily: _family);
   static const broadcast = IconData(0xe0f2, fontFamily: _family);
+  static const camera = IconData(0xe10e, fontFamily: _family);
   static const cameraSlash = IconData(0xe110, fontFamily: _family);
   static const caretDown = IconData(0xe136, fontFamily: _family);
   static const caretLeft = IconData(0xe138, fontFamily: _family);
@@ -25,7 +26,10 @@ abstract final class AppIcons {
   static const crosshair = IconData(0xe1d6, fontFamily: _family);
   static const filmStrip = IconData(0xe792, fontFamily: _family);
   static const gear = IconData(0xe270, fontFamily: _family);
+  static const image = IconData(0xe2ca, fontFamily: _family);
   static const info = IconData(0xe2ce, fontFamily: _family);
+  static const microphone = IconData(0xe326, fontFamily: _family);
+  static const microphoneSlash = IconData(0xe328, fontFamily: _family);
   static const minus = IconData(0xe32a, fontFamily: _family);
   static const pause = IconData(0xe39e, fontFamily: _family);
   static const play = IconData(0xe3d0, fontFamily: _family);
@@ -35,6 +39,8 @@ abstract final class AppIcons {
   static const skipBack = IconData(0xe5a4, fontFamily: _family);
   static const skipForward = IconData(0xe5a6, fontFamily: _family);
   static const sliders = IconData(0xe432, fontFamily: _family);
+  static const speakerHigh = IconData(0xe44a, fontFamily: _family);
+  static const square = IconData(0xe46c, fontFamily: _family);
   static const target = IconData(0xe47c, fontFamily: _family);
   static const uploadSimple = IconData(0xe4be, fontFamily: _family);
   static const warning = IconData(0xe4e0, fontFamily: _family);

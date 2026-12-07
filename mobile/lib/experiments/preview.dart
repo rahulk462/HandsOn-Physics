@@ -39,6 +39,7 @@ class PreviewScenery {
     this.solids = const [],
     this.pivot,
     this.boxes = const [],
+    this.lines = const [],
   });
 
   /// Floors and tracks, with solid material below the line.
@@ -55,4 +56,7 @@ class PreviewScenery {
 
   /// Other bodies, such as the parked cart in a collision.
   final List<({Vec2 center, Vec2 half})> boxes;
+
+  /// Open polylines, such as a vibrating string, a wavefront or a ray.
+  final List<List<Vec2>> lines;
 }

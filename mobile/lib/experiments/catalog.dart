@@ -5,8 +5,11 @@ import '../state/theory_check.dart';
 import 'collision.dart';
 import 'experiment.dart';
 import 'free_fall.dart';
+import 'optics.dart';
 import 'pendulum.dart';
 import 'ramp.dart';
+import 'sound.dart';
+import 'waves.dart';
 
 export 'experiment.dart';
 
@@ -19,6 +22,9 @@ const List<Experiment> experiments = [
   Ramp(),
   Pendulum(),
   Collision(),
+  Waves(),
+  Sound(),
+  Optics(),
 ];
 
 /// The experiment for [mode].
