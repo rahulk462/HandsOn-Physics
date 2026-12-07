@@ -18,12 +18,12 @@ class CircularMotion extends Experiment {
         mode: ExperimentMode.circularMotion,
         description: 'Find the pull toward the centre.',
         equation: 'a = v²/r',
-        conditions: 'r = 0.20 m · 30 rpm · seen from above',
+        conditions: 'r = 0.20 m · 45 rpm · seen from above',
         concepts: 'Centripetal acceleration / period / friction',
         question: 'What keeps an object going round?',
         lesson: _lesson,
         stillTime: 0.3,
-        trajectoryEnd: 2.0,
+        trajectoryEnd: 4 / 3,
         howItWorks: const [
           HowItWorks(
             'Filming from above',
@@ -73,10 +73,10 @@ class CircularMotion extends Experiment {
   static const _center = Vec2(0.43, 0.33);
   static const _radius = 0.2;
   static const _tableRadius = 0.27;
-  static const _omega = math.pi; // 30 rpm: one turn every 2 s
+  static const _omega = 1.5 * math.pi; // 45 rpm: one turn every 1.33 s
   static const _start = math.pi / 4;
 
-  /// A coin 0.20 m from the centre of a turntable at 30 rpm, from above.
+  /// A coin 0.20 m from the centre of a turntable at 45 rpm, from above.
   @override
   PreviewWorld preview(double t, double m) {
     final angle = _start + _omega * t;
