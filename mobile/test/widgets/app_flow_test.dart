@@ -509,6 +509,23 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('momentum and energy show their own readouts', (tester) async {
+    final container = await pumpApp(tester, at: Routes.experiment);
+    final settings = container.read(experimentSettingsProvider.notifier);
+
+    settings.setMode(ExperimentMode.momentum);
+    await tester.pump();
+    expect(find.text('Total momentum'), findsOneWidget);
+    expect(find.text('Kinetic energy kept'), findsOneWidget);
+
+    settings.setMode(ExperimentMode.energy);
+    await tester.pump();
+    expect(find.text('Height above the bottom'), findsOneWidget);
+    expect(find.text('Energy lost'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
+
   testWidgets('experiment screen copies the debug log', (tester) async {
     final copied = mockClipboard(tester);
     await pumpApp(tester, at: Routes.experiment);

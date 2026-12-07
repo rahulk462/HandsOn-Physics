@@ -203,7 +203,7 @@ class LaboratoryDiagram extends CustomPainter {
 
     if (forces) {
       final duringImpact =
-          mode == ExperimentMode.collision &&
+          mode.twoObjects &&
           state.forces.any((force) => force.name == 'normal');
       for (final force in state.forces) {
         if (force.name == 'net') continue;

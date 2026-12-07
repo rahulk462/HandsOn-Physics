@@ -79,12 +79,13 @@ changes a setting.
 
 | Field | Type | Notes |
 |---|---|---|
-| `mode` | string | `free_fall`, `ramp`, `pendulum`, `collision` |
+| `mode` | string | `free_fall`, `ramp`, `pendulum`, `collision`, `momentum`, `energy` |
 | `mass_kg` | number | user input, default `0.1` |
 | `px_per_m` | number or null | from the ruler calibration, in **frame** pixels; null until calibrated |
 | `target_px` | `{x,y}` or null | where the user tapped the object, frame pixels; null means "auto-detect" |
 | `target_bbox` | `{x,y,w,h}` or null | optional box around the tapped object in frame pixels; helps track objects outside detector categories |
-| `second_target_px`, `second_target_bbox` | as above, optional | collision mode only: the other object, selected the same way. It is followed the same way as the first and reported in `objects` with `label: "selected_2"`; the first is `label: "selected"` and stays the `target` |
+| `second_target_px`, `second_target_bbox` | as above, optional | collision and momentum modes only: the other object, selected the same way. It is followed the same way as the first and reported in `objects` with `label: "selected_2"`; the first is `label: "selected"` and stays the `target` |
+| `collision_masses_kg` | `[m1, m2]`, optional | collision and momentum: the masses of the target (selected first) and the other object, in kg. The app sends it in momentum mode; without it both objects get `mass_kg` |
 | `sliding_body` | boolean, optional | ramp only: `true` for a block that slides, `false` (default) for a ball that rolls. Only a sliding body gets `mu` and thermal energy |
 | `debug_tracking` | boolean, optional | return numeric search bounds, candidate count, score and rejection reason; no images are stored |
 | `frame_size` | `{w,h}` | size of the JPEGs that follow |
@@ -266,7 +267,7 @@ Replaces `frame` once the kinematics stage is in. This is what the app draws.
 | `position_3d`, `velocity_3d`, `acceleration_3d`, `forces_3d` | with an `ar_plane` only: the same vectors in ARKit world space, for a renderer that anchors arrows in 3D |
 | `collision_objects[].forces` | collision mode: the normal forces on each object, as in `forces` |
 | `energy` | joules; any key may be omitted |
-| `extras` | mode-specific values the app shows as readouts by mode. Ramp: `angle_deg`, and `mu` with `sliding_body`. Pendulum: `theta_deg`, `length_m`. Collision: `momentum_x`, `momentum_y` of the target, and after an impact `restitution`, `momentum_before`, `momentum_after`, `momentum_delta`, `kinetic_before`, `kinetic_after` |
+| `extras` | mode-specific values the app shows as readouts by mode. Ramp: `angle_deg`, and `mu` with `sliding_body`. Pendulum: `theta_deg`, `length_m`. Collision: `momentum_x`, `momentum_y` of the target, and after an impact `restitution`, `momentum_before`, `momentum_after`, `momentum_delta`, `kinetic_before`, `kinetic_after`, `kinetic_retained` (after over before). Momentum: the same as collision, plus live `momentum_1_x`, `momentum_2_x` (target, other object, each with its own mass) and `momentum_total_x`. Energy: ramp's `angle_deg`, plus `height_m` above the lowest point seen, and once a run has started `energy_start`, `energy_lost`, `energy_lost_fraction` and `speed_no_loss`. In energy mode `energy.thermal` is the energy lost since the run started |
 
 Additional diagnostic fields are optional and backward compatible:
 
@@ -343,6 +344,13 @@ gave the same error.
    a later version.
 
 ## Changelog
+
+- **v0.3, momentum and energy**: new modes `momentum` (two objects, each with
+  its own mass from `collision_masses_kg`) and `energy` (a cart on a ramp, with
+  potential energy measured from the lowest point seen and the energy lost since
+  release). Collision metrics add `kinetic_retained`, are read a quarter second
+  after the impact so smoothing doesn't blur them, and now also report carts
+  that stick together. `collision_masses_kg` goes to the target first, not by ID.
 
 - **v0.3, normal forces**: `config` may carry `ar_surfaces`, `surface_px` and
   `view`. `frame` objects add `height_m` and `surfaces`; `state` adds `contacts`,

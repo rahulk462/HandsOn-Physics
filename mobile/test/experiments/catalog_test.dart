@@ -15,6 +15,12 @@ void main() {
     expect(experiments, hasLength(ExperimentMode.values.length));
   });
 
+  test('two-object experiments match their mode', () {
+    for (final e in experiments) {
+      expect(e.twoObjects, e.mode.twoObjects, reason: e.label);
+    }
+  });
+
   test('each experiment leads into its own lesson', () {
     for (final e in experiments) {
       expect(e.lesson.mode, e.mode);

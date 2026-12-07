@@ -8,9 +8,16 @@ import 'physics_symbol.dart';
 /// one stacked bar, so you can watch energy move between them while the
 /// total stays (nearly) the same.
 class EnergyBars extends StatelessWidget {
-  const EnergyBars({super.key, required this.energy});
+  const EnergyBars({
+    super.key,
+    required this.energy,
+    this.thermalName = 'Thermal',
+  });
 
   final EnergyState? energy;
+
+  /// What the thermal part is called, such as `Lost`.
+  final String thermalName;
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +26,7 @@ class EnergyBars extends StatelessWidget {
     final parts = [
       _Part('K', '', 'Kinetic', AppColors.kinetic, e?.kinetic),
       _Part('U', 'g', 'Potential', AppColors.potential, e?.potential),
-      _Part('E', 'th', 'Thermal', AppColors.thermal, e?.thermal),
+      _Part('E', 'th', thermalName, AppColors.thermal, e?.thermal),
     ];
     final total = parts.fold<double>(
       0,

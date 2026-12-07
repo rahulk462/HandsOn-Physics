@@ -64,12 +64,14 @@ class ExperimentStage extends ConsumerWidget {
               frameSize:
                   session.frameSize ?? SessionController.fallbackFrameSize,
             ),
-          if (settings.mode == ExperimentMode.collision)
+          if (settings.mode.twoObjects)
             VectorOverlay(
               state: session.latest?.partner,
               frameSize:
                   session.frameSize ?? SessionController.fallbackFrameSize,
-              massKg: settings.massKg,
+              massKg: settings.mode == ExperimentMode.momentum
+                  ? settings.secondMassKg
+                  : settings.massKg,
               fit: fit,
               layers: OverlayLayers(
                 velocity: settings.showVelocity,

@@ -272,6 +272,23 @@ void main() {
       });
     });
 
+    test('sends both masses in momentum mode only', () {
+      const momentum = SessionConfig(
+        mode: ExperimentMode.momentum,
+        massKg: 0.2,
+        frameSize: FrameSize(320, 240),
+        collisionMassesKg: (0.2, 0.5),
+      );
+      expect(momentum.toJson()['mode'], 'momentum');
+      expect(momentum.toJson()['collision_masses_kg'], [0.2, 0.5]);
+      const collision = SessionConfig(
+        mode: ExperimentMode.collision,
+        massKg: 0.2,
+        frameSize: FrameSize(320, 240),
+      );
+      expect(collision.toJson(), isNot(contains('collision_masses_kg')));
+    });
+
     test('encodes the documented config message', () {
       const config = SessionConfig(
         mode: ExperimentMode.ramp,

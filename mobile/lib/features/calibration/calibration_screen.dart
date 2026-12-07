@@ -8,6 +8,7 @@ import '../../core/routing/router.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../experiments/catalog.dart';
 import '../../models/experiment_mode.dart';
 import '../../models/session_config.dart';
 import '../../models/vec2.dart';
@@ -126,7 +127,7 @@ class _CalibrationScreenState extends ConsumerState<CalibrationScreen> {
       ),
       // A collision needs both objects, so the physics has a pair to compare.
       onPressed:
-          (mode == ExperimentMode.collision
+          (experimentFor(mode).twoObjects
               ? ref.watch(calibrationProvider).pairConfirmed
               : ref.watch(calibrationProvider).selectionConfirmed)
           ? _startExperiment
@@ -402,11 +403,16 @@ class _Steps extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final calibration = ref.watch(calibrationProvider);
     final mass = ref.watch(experimentSettingsProvider.select((s) => s.massKg));
+    final secondMass = ref.watch(
+      experimentSettingsProvider.select((s) => s.secondMassKg),
+    );
+    final mode = ref.watch(experimentSettingsProvider.select((s) => s.mode));
+    // Momentum weighs both objects; a collision uses one mass for both.
+    final twoMasses = mode == ExperimentMode.momentum;
+    final settingsController = ref.read(experimentSettingsProvider.notifier);
     final scheme = Theme.of(context).colorScheme;
     final scale = calibration.pxPerM;
-    final collision =
-        ref.watch(experimentSettingsProvider.select((s) => s.mode)) ==
-        ExperimentMode.collision;
+    final collision = experimentFor(mode).twoObjects;
     final fromVideo = ref.watch(videoInputProvider) != null;
     final total = 3 + (collision ? 1 : 0) + (fromVideo ? 1 : 0);
     var number = 0;
@@ -570,18 +576,55 @@ class _Steps extends ConsumerWidget {
             ),
           ),
           if (collision) _SecondObjectStep(number: ++number, total: total),
-          _Step(
-            number: ++number,
-            total: total,
-            title: 'Enter its mass',
-            body: 'Forces and energy scale with mass. Weigh it if you can. The current value is used when you start.',
-            done: true,
-            last: true,
-            trailing: _MassStepper(
-              massKg: mass,
-              onChanged: ref.read(experimentSettingsProvider.notifier).setMass,
+          if (twoMasses)
+            _Step(
+              number: ++number,
+              total: total,
+              title: 'Enter both masses',
+              body: 'Momentum is mass times velocity, so weigh each object if you can. Try a heavy one against a light one.',
+              done: true,
+              last: true,
+              footer: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (label, kg, onChanged) in [
+                    ('First object, m₁', mass, settingsController.setMass),
+                    (
+                      'Second object, m₂',
+                      secondMass,
+                      settingsController.setSecondMass,
+                    ),
+                  ]) ...[
+                    const SizedBox(height: AppSpace.sm),
+                    Text(
+                      label,
+                      style: AppType.caption.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    _MassStepper(
+                      massKg: kg,
+                      onChanged: onChanged,
+                      label: label,
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else
+            _Step(
+              number: ++number,
+              total: total,
+              title: 'Enter its mass',
+              body: 'Forces and energy scale with mass. Weigh it if you can. The current value is used when you start.',
+              done: true,
+              last: true,
+              trailing: _MassStepper(
+                massKg: mass,
+                onChanged: settingsController.setMass,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -770,10 +813,17 @@ class _RulerLengthFieldState extends ConsumerState<_RulerLengthField> {
 }
 
 class _MassStepper extends StatelessWidget {
-  const _MassStepper({required this.massKg, required this.onChanged});
+  const _MassStepper({
+    required this.massKg,
+    required this.onChanged,
+    this.label = 'Mass',
+  });
 
   final double massKg;
   final ValueChanged<double> onChanged;
+
+  /// What screen readers call it, when there is more than one.
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -791,7 +841,7 @@ class _MassStepper extends StatelessWidget {
     );
 
     return Semantics(
-      label: 'Mass',
+      label: label,
       value: MassSteps.format(massKg),
       increasedValue: MassSteps.format(MassSteps.up(massKg)),
       decreasedValue: MassSteps.format(MassSteps.down(massKg)),
