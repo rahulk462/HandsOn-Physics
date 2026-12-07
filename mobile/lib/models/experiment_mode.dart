@@ -7,7 +7,10 @@ enum ExperimentMode {
   pendulum('pendulum', 'Pendulum'),
   collision('collision', 'Collision', twoObjects: true),
   momentum('momentum', 'Momentum', twoObjects: true),
-  energy('energy', 'Energy');
+  energy('energy', 'Energy'),
+  waves('waves', 'Standing waves'),
+  sound('sound', 'Sound'),
+  optics('optics', 'Lenses and mirrors');
 
   const ExperimentMode(this.wireName, this.label, {this.twoObjects = false});
 

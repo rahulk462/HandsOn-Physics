@@ -7,8 +7,11 @@ import 'energy.dart';
 import 'experiment.dart';
 import 'free_fall.dart';
 import 'momentum.dart';
+import 'optics.dart';
 import 'pendulum.dart';
 import 'ramp.dart';
+import 'sound.dart';
+import 'waves.dart';
 
 export 'experiment.dart';
 
@@ -23,6 +26,9 @@ const List<Experiment> experiments = [
   Collision(),
   Momentum(),
   Energy(),
+  Waves(),
+  Sound(),
+  Optics(),
 ];
 
 /// The experiment for [mode].

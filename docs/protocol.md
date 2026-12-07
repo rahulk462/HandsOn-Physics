@@ -79,7 +79,7 @@ changes a setting.
 
 | Field | Type | Notes |
 |---|---|---|
-| `mode` | string | `free_fall`, `ramp`, `pendulum`, `collision`, `momentum`, `energy` |
+| `mode` | string | `free_fall`, `ramp`, `pendulum`, `collision`, `momentum`, `energy`. The `waves`, `sound` and `optics` experiments never connect: they measure in the browser (microphone, or marks on a photo) |
 | `mass_kg` | number | user input, default `0.1` |
 | `px_per_m` | number or null | from the ruler calibration, in **frame** pixels; null until calibrated |
 | `target_px` | `{x,y}` or null | where the user tapped the object, frame pixels; null means "auto-detect" |
