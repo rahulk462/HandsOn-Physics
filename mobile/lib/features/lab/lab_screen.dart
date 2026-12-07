@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/routing/router.dart';
 import '../../core/theme/app_icons.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../experiments/catalog.dart';
 import '../../models/experiment_mode.dart';
@@ -19,47 +20,53 @@ class LabScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final experiment = experimentFor(mode);
     final lab = experiment.lab;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(experiment.label),
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const Icon(AppIcons.arrowLeft),
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go(Routes.home),
-        ),
-        actions: [
-          TextButton(
+    return Theme(
+      data: AppTheme.dark(),
+      child: Scaffold(
+        backgroundColor: AppColors.graphite,
+        appBar: AppBar(
+          title: Text(experiment.label),
+          leading: IconButton(
+            tooltip: 'Back',
+            icon: const Icon(AppIcons.arrowLeft),
             onPressed: () =>
-                context.push(Routes.lesson(Lesson.forMode(mode).id)),
-            child: const Text('How it works'),
+                context.canPop() ? context.pop() : context.go(Routes.home),
           ),
-          const SizedBox(width: AppSpace.sm),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.lg,
-                0,
-                AppSpace.lg,
-                AppSpace.xxxl,
-              ),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.sm),
-                  child: Text(
-                    experiment.question,
-                    style: AppType.body.copyWith(color: AppColors.inkMutedDark),
-                  ),
+          actions: [
+            TextButton(
+              onPressed: () =>
+                  context.push(Routes.lesson(Lesson.forMode(mode).id)),
+              child: const Text('How it works'),
+            ),
+            const SizedBox(width: AppSpace.sm),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.lg,
+                  0,
+                  AppSpace.lg,
+                  AppSpace.xxxl,
                 ),
-                if (lab != null) lab(),
-              ],
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.sm),
+                    child: Text(
+                      experiment.question,
+                      style: AppType.body.copyWith(
+                        color: AppColors.inkMutedDark,
+                      ),
+                    ),
+                  ),
+                  if (lab != null) lab(),
+                ],
+              ),
             ),
           ),
         ),

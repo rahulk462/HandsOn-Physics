@@ -31,6 +31,8 @@ abstract class Experiment {
     this.twoObjects = false,
     this.lab,
     this.movingScenery = false,
+    this.method = 'Camera tracking / SI measurements',
+    this.nextStep = 'Next: select your object and calibrate the camera.',
   });
 
   /// The id the backend knows this experiment by.
@@ -81,6 +83,12 @@ abstract class Experiment {
 
   /// Whether [scenery] changes with time, so previews redraw it.
   final bool movingScenery;
+
+  /// How it measures, for the home screen.
+  final String method;
+
+  /// What starting it leads to, under the home screen's start button.
+  final String nextStep;
 
   String get label => mode.label;
 

@@ -27,6 +27,8 @@ class Sound extends Experiment {
         stillTime: 2.2,
         trajectoryEnd: _travel,
         movingScenery: true,
+        method: 'Microphone in the browser / Fourier analysis',
+        nextStep: 'Next: allow the microphone. Nothing is recorded or sent.',
         lab: SoundLab.new,
         howItWorks: const [
           HowItWorks(

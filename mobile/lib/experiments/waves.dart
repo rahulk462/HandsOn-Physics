@@ -26,6 +26,8 @@ class Waves extends Experiment {
         stillTime: 0.05,
         trajectoryEnd: 1 / _f,
         movingScenery: true,
+        method: 'Photo measurement / SI units',
+        nextStep: 'Next: photograph the loops and mark the nodes.',
         lab: WavesLab.new,
         howItWorks: const [
           HowItWorks(

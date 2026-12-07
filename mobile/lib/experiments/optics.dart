@@ -27,6 +27,8 @@ class Optics extends Experiment {
         stillTime: 2.4,
         trajectoryEnd: _slide,
         movingScenery: true,
+        method: 'Photo measurement / SI units',
+        nextStep: 'Next: focus an image and photograph the bench.',
         lab: OpticsLab.new,
         howItWorks: const [
           HowItWorks(

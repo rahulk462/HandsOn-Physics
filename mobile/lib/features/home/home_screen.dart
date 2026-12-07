@@ -212,10 +212,7 @@ class HomeScreen extends ConsumerWidget {
                                   label: 'Selected concepts',
                                   value: item.concepts,
                                 ),
-                                const _Metadata(
-                                  label: 'Method',
-                                  value: 'Camera tracking / SI measurements',
-                                ),
+                                _Metadata(label: 'Method', value: item.method),
                                 TextButton(
                                   onPressed: () =>
                                       context.push(Routes.settings),

@@ -385,18 +385,21 @@ class _PhotoMeasureState extends ConsumerState<PhotoMeasure> {
         style: AppType.caption.copyWith(color: AppColors.inkMutedDark),
       ),
       const SizedBox(height: AppSpace.sm),
-      SizedBox(
-        width: 220,
-        child: NumberField(
-          label: 'Ruler length between the marks',
-          unit: 'cm',
-          initial: marks.rulerM == null ? null : marks.rulerM! * 100,
-          onChanged: (cm) => widget.onChanged(
-            PhotoMarks(
-              rulerA: marks.rulerA,
-              rulerB: marks.rulerB,
-              rulerM: cm == null ? null : cm / 100,
-              points: marks.points,
+      Align(
+        alignment: Alignment.centerLeft,
+        child: SizedBox(
+          width: 280,
+          child: NumberField(
+            label: 'Ruler length between the marks',
+            unit: 'cm',
+            initial: marks.rulerM == null ? null : marks.rulerM! * 100,
+            onChanged: (cm) => widget.onChanged(
+              PhotoMarks(
+                rulerA: marks.rulerA,
+                rulerB: marks.rulerB,
+                rulerM: cm == null ? null : cm / 100,
+                points: marks.points,
+              ),
             ),
           ),
         ),
