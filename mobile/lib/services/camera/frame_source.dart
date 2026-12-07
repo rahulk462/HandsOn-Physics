@@ -90,6 +90,31 @@ abstract interface class ArVectorDisplay {
   ValueListenable<PixelRect?> get followedBox;
 }
 
+/// A camera the browser can open, for the camera picker.
+class CameraOption {
+  const CameraOption(this.id, this.label);
+
+  /// The browser's device id, stable for this site.
+  final String id;
+  final String label;
+}
+
+/// A frame source with more than one camera to choose from: a laptop with
+/// a USB webcam, or a phone's front and back cameras.
+abstract interface class CameraChooser {
+  /// Every camera, by name once the user has allowed camera access. Before
+  /// that the browser hides names, and may list none.
+  Future<List<CameraOption>> listCameras();
+
+  /// The camera picked in settings, or null to let the browser choose (the
+  /// back camera on a phone).
+  String? get selectedCameraId;
+
+  /// Remembers [id] for later visits and, if the camera is open, switches
+  /// to it straight away.
+  Future<void> selectCamera(String? id);
+}
+
 class CameraUnavailableException implements Exception {
   const CameraUnavailableException(this.message);
   final String message;

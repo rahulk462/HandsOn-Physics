@@ -9,11 +9,14 @@ import '../../core/routing/router.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/logging/debug_log.dart';
+import '../../services/camera/camera_or_test_video.dart';
+import '../../services/camera/frame_source.dart';
 import '../../state/experiment_settings.dart';
+import '../../state/session_controller.dart';
 import '../debug/copy_debug_log.dart';
 import 'backend_url.dart';
 
-/// Which backend the camera streams to, and the debug log.
+/// Which backend the camera streams to, which camera, and the debug log.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -61,6 +64,8 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
                 const _BackendForm(),
+                const _SectionTitle('Camera'),
+                const _CameraPicker(),
                 const _SectionTitle('Debug log'),
                 const _DebugLog(),
                 const _About(),
@@ -90,6 +95,94 @@ class _SectionTitle extends StatelessWidget {
       child: Semantics(
         header: true,
         child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+      ),
+    );
+  }
+}
+
+/// Picks the camera on a laptop with a USB webcam, or a phone's front or
+/// back camera. Automatic means the back camera on a phone.
+class _CameraPicker extends ConsumerStatefulWidget {
+  const _CameraPicker();
+
+  @override
+  ConsumerState<_CameraPicker> createState() => _CameraPickerState();
+}
+
+class _CameraPickerState extends ConsumerState<_CameraPicker> {
+  late final CameraChooser? _chooser = switch (ref.read(frameSourceProvider)) {
+    final CameraOrTestVideo c => c.chooser,
+    final CameraChooser c => c,
+    _ => null,
+  };
+  List<CameraOption>? _cameras;
+  String? _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = _chooser?.selectedCameraId;
+    _load();
+  }
+
+  Future<void> _load() async {
+    final cameras = await _chooser?.listCameras() ?? const <CameraOption>[];
+    if (!mounted) return;
+    setState(() => _cameras = cameras);
+  }
+
+  Future<void> _pick(String? id) async {
+    setState(() => _selected = id);
+    await _chooser?.selectCamera(id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppType.body.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    final cameras = _cameras;
+    if (_chooser == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+        child: Text('This device uses its only camera.', style: muted),
+      );
+    }
+    if (cameras == null) return const LinearProgressIndicator();
+    final known = cameras.any((c) => c.id == _selected);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<String?>(
+            key: const ValueKey('camera-picker'),
+            initialValue: known ? _selected : null,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Camera'),
+            items: [
+              const DropdownMenuItem(
+                value: null,
+                child: Text('Automatic (back camera on a phone)'),
+              ),
+              for (final c in cameras)
+                DropdownMenuItem(
+                  value: c.id,
+                  child: Text(c.label, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: _pick,
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            cameras.length < 2
+                ? 'Plugged in another camera? Start an experiment once to '
+                      'allow camera access, then come back to see every '
+                      'camera by name.'
+                : 'Remembered on this device for next time.',
+            style: muted,
+          ),
+        ],
       ),
     );
   }
