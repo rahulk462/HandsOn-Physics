@@ -7,6 +7,7 @@ import 'package:hands_on_physics/app.dart';
 import 'package:hands_on_physics/core/config/app_config.dart';
 import 'package:hands_on_physics/core/logging/debug_log.dart';
 import 'package:hands_on_physics/core/routing/router.dart';
+import 'package:hands_on_physics/features/lab/lab_screen.dart';
 import 'package:hands_on_physics/features/learn/learn_screen.dart';
 import 'package:hands_on_physics/features/settings/backend_url.dart';
 import 'package:hands_on_physics/models/experiment_mode.dart';
@@ -172,6 +173,25 @@ void main() {
 
     expect(container.read(experimentSettingsProvider).mode.label, 'Pendulum');
     expect(find.text('Set up pendulum'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('sound opens its own lab instead of camera setup', (
+    tester,
+  ) async {
+    final container = await pumpApp(tester);
+    container
+        .read(experimentSettingsProvider.notifier)
+        .setMode(ExperimentMode.sound);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.ensureVisible(find.text('Set up sound'));
+    await tester.pump();
+    await tester.tap(find.text('Set up sound'));
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.byType(LabScreen), findsOneWidget);
+    expect(find.text('Start listening'), findsOneWidget);
+    expect(camera.isRunning, isFalse, reason: 'sound needs no camera');
     await unmount(tester);
   });
 

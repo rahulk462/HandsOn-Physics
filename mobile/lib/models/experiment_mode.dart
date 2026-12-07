@@ -1,11 +1,14 @@
-/// The four experiments the app supports.
+/// The experiments the app supports.
 ///
 /// [wireName] is the exact string used in `docs/protocol.md`.
 enum ExperimentMode {
   freeFall('free_fall', 'Free fall'),
   ramp('ramp', 'Inclined ramp'),
   pendulum('pendulum', 'Pendulum'),
-  collision('collision', 'Collision');
+  collision('collision', 'Collision'),
+  waves('waves', 'Standing waves'),
+  sound('sound', 'Sound'),
+  optics('optics', 'Lenses and mirrors');
 
   const ExperimentMode(this.wireName, this.label);
 
