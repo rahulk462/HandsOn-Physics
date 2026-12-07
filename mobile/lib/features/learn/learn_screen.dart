@@ -7,6 +7,7 @@ import '../../core/routing/router.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../experiments/catalog.dart';
 import '../../models/experiment_mode.dart';
 import '../../state/experiment_settings.dart';
 import '../home/widgets/experiment_preview.dart';
@@ -115,6 +116,16 @@ class LearnScreen extends ConsumerWidget {
                                 _Bullet(item, icon: AppIcons.caretRight),
                             ]),
                           ),
+                          if (mode != null)
+                            _Section(
+                              title: 'How the app works it out',
+                              child: _Stack([
+                                for (final note in experimentFor(
+                                  mode,
+                                ).allHowItWorks)
+                                  _HowRow(note),
+                              ]),
+                            ),
                           _Section(
                             title: 'Common mistakes',
                             child: _Stack([
@@ -675,6 +686,28 @@ class _MistakeRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    ],
+  );
+}
+
+/// One part of the experiment screen and how it is worked out.
+class _HowRow extends StatelessWidget {
+  const _HowRow(this.note);
+  final HowItWorks note;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        note.title,
+        style: AppType.bodyStrong.copyWith(color: AppColors.vellum),
+      ),
+      const SizedBox(height: AppSpace.xs),
+      Text(
+        note.text,
+        style: AppType.body.copyWith(color: AppColors.inkMutedDark),
       ),
     ],
   );

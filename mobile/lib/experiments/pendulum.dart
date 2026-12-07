@@ -23,6 +23,38 @@ class Pendulum extends Experiment {
         lesson: _lesson,
         stillTime: 0.18,
         trajectoryEnd: 1.4,
+        howItWorks: const [
+          HowItWorks(
+            'The swing angle and length',
+            'The backend finds the pivot by fitting a circle to the path '
+                'the bob traces, so it needs a swing or two first. The '
+                'string length L is the distance from that pivot to the bob, '
+                'and the swing angle θ is measured from straight down, '
+                'positive to the right.',
+          ),
+          HowItWorks(
+            'Tension',
+            'Tension is worked out from the measured speed and angle: the '
+                'string has to hold up part of the weight, mg cos θ, and '
+                'also pull the bob round its circle, mv²/L. That is why the '
+                'tension arrow is longest at the bottom of the swing, where '
+                'the bob is fastest.',
+          ),
+          HowItWorks(
+            'What the graph should look like',
+            'Pick position. The solid horizontal line is a wave. The time '
+                'from one peak to the next is the period. Velocity is also a '
+                'wave, but its peaks come a quarter swing later, at the '
+                'bottom of the swing.',
+          ),
+          HowItWorks(
+            'How the period is measured',
+            'The app counts how often the bob crosses the middle of its '
+                'swing. Two crossings make one period, and it averages over '
+                'whole swings. It compares that with 2π √(L / g), which is '
+                'very close for swings smaller than about 20°.',
+          ),
+        ],
       );
 
   static const _g = previewGravity;

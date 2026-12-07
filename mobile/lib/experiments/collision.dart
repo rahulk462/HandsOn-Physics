@@ -23,6 +23,35 @@ class Collision extends Experiment {
         lesson: _lesson,
         stillTime: 0.3,
         trajectoryEnd: .58,
+        howItWorks: const [
+          HowItWorks(
+            'Two objects',
+            'During setup you mark both objects. The backend follows each '
+                'one separately, so each has its own velocity. It uses the '
+                'mass you entered for both, so two objects of about the same '
+                'mass give the fairest result.',
+          ),
+          HowItWorks(
+            'Momentum',
+            'The momentum readout is mass times velocity, p = mv, for the '
+                'first object. The backend adds up both objects\' momentum '
+                'just before they touch and again just after they separate.',
+          ),
+          HowItWorks(
+            'Restitution',
+            'The coefficient of restitution, e, is how fast the objects move '
+                'apart after the impact divided by how fast they approached. '
+                'An e of 1 is a perfectly elastic bounce, and 0 means they '
+                'stuck together.',
+          ),
+          HowItWorks(
+            'Measured against predicted',
+            'Momentum is conserved when no outside force acts, so total '
+                'momentum after should equal total momentum before. Friction '
+                'with the track makes them differ a little, more the slower '
+                'and longer the run.',
+          ),
+        ],
         twoObjects: true,
       );
 
