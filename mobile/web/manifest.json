@@ -5,7 +5,8 @@
     "display": "standalone",
     "background_color": "#15191D",
     "theme_color": "#15191D",
-    "description": "Live motion vectors and kinematics for tabletop physics experiments.",
+    "description": "See velocity, acceleration and forces on real objects through your camera.",
+    "categories": ["education"],
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [

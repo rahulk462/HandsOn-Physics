@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/theme/app_icons.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../models/experiment_mode.dart';
 import 'experiment_preview.dart';
 import '../../../experiments/catalog.dart';
+import '../open_experiment.dart';
 import 'laboratory_diagram.dart';
 import 'preview_physics.dart';
 
@@ -62,6 +66,21 @@ class _LaboratoryExhibitState extends State<LaboratoryExhibit>
   void dispose() {
     ticker.dispose();
     super.dispose();
+  }
+
+  /// A teacher pastes this into the class page; it opens this experiment.
+  Future<void> _copyLink() async {
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(
+      ClipboardData(text: experimentLink(widget.mode).toString()),
+    );
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Link copied. It opens ${widget.mode.label.toLowerCase()} directly.',
+        ),
+      ),
+    );
   }
 
   @override
@@ -345,6 +364,18 @@ class _LaboratoryExhibitState extends State<LaboratoryExhibit>
               'Learn the physics of ${widget.mode.label.toLowerCase()}',
             ),
           ),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        TextButton.icon(
+          key: const ValueKey('copy-experiment-link'),
+          style: TextButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            foregroundColor: AppColors.inkMutedDark,
+            textStyle: AppType.label,
+          ),
+          onPressed: _copyLink,
+          icon: const Icon(AppIcons.copy, size: 18),
+          label: const Text('Copy a link for students'),
         ),
       ],
     );

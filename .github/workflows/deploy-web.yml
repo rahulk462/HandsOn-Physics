@@ -41,7 +41,9 @@ jobs:
       - run: flutter test
 
       # Pages serves the site under /HandsOn-Physics/, not the domain root.
-      - run: flutter build web --release --base-href /HandsOn-Physics/
+      # The rendering engine is bundled instead of loaded from gstatic.com,
+      # so a school network that blocks Google's CDN still loads the app.
+      - run: flutter build web --release --no-web-resources-cdn --base-href /HandsOn-Physics/
 
       - uses: actions/upload-pages-artifact@v3
         with:

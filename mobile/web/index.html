@@ -18,9 +18,12 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Live motion vectors and kinematics for tabletop physics experiments.">
+  <meta name="description" content="See velocity, acceleration and forces on real objects through your camera. Physics experiments in the browser, for laptops, Chromebooks and phones.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15191D">
 
-  <!-- iOS meta tags & icons -->
+  <!-- Installable as an app from Chrome (Chromebooks) and from a phone's
+       home screen. -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="HandsOn Physics">
@@ -32,7 +35,25 @@
   <title>HandsOn Physics</title>
   <link rel="manifest" href="manifest.json">
 </head>
-<body>
+<body style="margin:0;background:#1E2328">
+  <!-- Shown while the app downloads, which takes a few seconds on a school
+       Chromebook; removed on Flutter's first frame. -->
+  <div id="loading" role="status" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font:16px system-ui,sans-serif;color:#9AA6B0">
+    <div style="font-size:22px;font-weight:600;color:#EEF1F3">HandsOn Physics</div>
+    <div>Loading the lab</div>
+  </div>
+  <noscript>
+    <p style="color:#EEF1F3;font:16px system-ui,sans-serif;padding:24px">
+      HandsOn Physics needs JavaScript. Turn it on in your browser settings,
+      then reload this page.
+    </p>
+  </noscript>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var loading = document.getElementById('loading');
+      if (loading) loading.remove();
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
