@@ -11,6 +11,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/logging/debug_log.dart';
 import '../../services/camera/camera_or_test_video.dart';
 import '../../services/camera/frame_source.dart';
+import '../../services/download/open_link.dart';
 import '../../state/experiment_settings.dart';
 import '../../state/session_controller.dart';
 import '../debug/copy_debug_log.dart';
@@ -64,6 +65,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
                 const _BackendForm(),
+                const _ClassroomComputer(),
                 const _SectionTitle('Camera'),
                 const _CameraPicker(),
                 const _SectionTitle('Debug log'),
@@ -73,6 +75,51 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// How to run tracking on a classroom computer, for fast motion the hosted
+/// backend can't keep up with.
+class _ClassroomComputer extends ConsumerWidget {
+  const _ClassroomComputer();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final open = ref.watch(openLinkProvider);
+    final linked = linkedBackendUrl() != null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.xl, 0, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Faster tracking on a classroom computer',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            linked
+                ? 'This page was opened from a classroom server link, so '
+                      'tracking runs on that computer.'
+                : 'The hosted backend is shared and slows down with fast '
+                      'motion. A Windows or Mac computer can do the tracking '
+                      'instead: download the classroom server, double-click '
+                      'it, and share the link or QR code it shows.',
+            style: AppType.body.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if (open != null && !linked) ...[
+            const SizedBox(height: AppSpace.md),
+            OutlinedButton.icon(
+              onPressed: () => open(AppConfig.classroomServerDownload),
+              icon: const Icon(AppIcons.arrowRight, size: 18),
+              label: const Text('Download the classroom server'),
+            ),
+          ],
+        ],
       ),
     );
   }

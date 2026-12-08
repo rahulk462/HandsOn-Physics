@@ -457,7 +457,22 @@ class _Banners extends ConsumerWidget {
           !ref.watch(sessionProvider.select((s) => s.fromVideo)) &&
           ref.watch(sessionProvider).isActive)
         const _RecordingBanner(),
-      if (connection == ConnectionStatus.offline)
+      if (connection == ConnectionStatus.offline && url == linkedBackendUrl())
+        _Banner(
+          icon: AppIcons.cellSignalSlash,
+          message:
+              "Can't reach the classroom computer. Check its server window "
+              'is still open and says Ready. Retrying.',
+          actions: [
+            (
+              'Use the online server',
+              () => ref
+                  .read(experimentSettingsProvider.notifier)
+                  .setBackendUrl(AppConfig.defaultBackendUrl),
+            ),
+          ],
+        )
+      else if (connection == ConnectionStatus.offline)
         _Banner(
           icon: AppIcons.cellSignalSlash,
           message: isHostedBackend(url)

@@ -27,6 +27,12 @@ abstract final class AppConfig {
   /// "Record 3 s": save every camera frame first, analyze afterwards, so a
   /// fast motion is not thinned out by a busy backend. On by default; build
   /// with `--dart-define=SHOW_RECORDING_UI=false` to hide it.
+  /// Where a teacher downloads the classroom server: a double-click app that
+  /// runs tracking on a school computer at the full frame rate
+  /// (backend/classroom_server.py, built by classroom-server.yml).
+  static const String classroomServerDownload =
+      'https://github.com/rahulk462/HandsOn-Physics/releases/tag/classroom-server';
+
   static const bool showRecordingUi = bool.fromEnvironment(
     'SHOW_RECORDING_UI',
     defaultValue: true,

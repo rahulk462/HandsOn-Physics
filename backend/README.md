@@ -63,6 +63,27 @@ and prints its `wss://` address, which works from any network (about 35 ms
 a frame). It needs cloudflared (`winget install Cloudflare.cloudflared`),
 and the address changes every time it starts.
 
+### Classroom server (for teachers, no setup)
+
+The hosted free-tier server shares a tenth of a CPU: measured on 2026-12-08 it
+kept up with 24 of 30 frames a second for a slow ball and only 7-12 for a fast
+one. A school computer tracks every frame. `classroom_server.py` is the
+one-click version of `serve_lan.py --tunnel`: it starts the server and a quick
+tunnel, then opens a start page with the student link and a QR code. The link
+is the web app with `?server=wss://...`, so students' devices connect with
+nothing typed in Settings.
+
+Teachers use the packaged download, which bundles Python, OpenCV and
+cloudflared (built by `.github/workflows/classroom-server.yml` and published
+on the `classroom-server` release; the app's Settings links to it):
+
+- Windows: double-click `HandsOnPhysicsServer-Windows.exe`. If Windows says
+  it protected your PC, choose More info, then Run anyway.
+- Mac (Apple silicon): unzip `HandsOnPhysicsServer-Mac.zip`, then right-click
+  HandsOn Physics Server and choose Open.
+
+From a checkout: `python classroom_server.py` (needs cloudflared on PATH).
+
 Then, in another terminal, stream frames to it the way the app will:
 
 ```bash
