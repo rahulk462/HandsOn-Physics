@@ -1,0 +1,78 @@
+const { chromium } = require('playwright');
+const L = require('./lib.js');
+const Ph = require('./phase.js');
+const fs = require('fs');
+const OUT = require('path').resolve('frames');
+fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT);
+const cursorScript = `
+window.addEventListener('DOMContentLoaded', () => {
+  const c = document.createElement('div');
+  c.id = 'fakecursor';
+  c.style.cssText = 'position:fixed;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:rgba(255,255,255,0.85);border:2px solid rgba(0,0,0,0.6);box-shadow:0 1px 6px rgba(0,0,0,.5);z-index:2147483647;pointer-events:none;transition:transform .12s;opacity:0';
+  document.documentElement.appendChild(c);
+  const mv = e => { c.style.left = e.clientX + 'px'; c.style.top = e.clientY + 'px'; c.style.opacity = 1; };
+  window.addEventListener('pointermove', mv, true);
+  window.addEventListener('pointerdown', e => { mv(e); c.style.transform = 'scale(0.7)'; c.style.background = 'rgba(255,190,120,0.95)'; }, true);
+  window.addEventListener('pointerup', e => { c.style.transform = 'scale(1)'; c.style.background = 'rgba(255,255,255,0.85)'; }, true);
+});`;
+(async () => {
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + require('path').resolve('drop.y4m')] });
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, permissions: ['camera', 'microphone'] });
+  await ctx.addInitScript(cursorScript);
+  const p = await ctx.newPage();
+  await p.goto('http://localhost:8080/' + (process.env.SERVER ? '?server=' + process.env.SERVER : ''));
+  await p.waitForTimeout(5000);
+  await p.evaluate(() => document.querySelector('flt-semantics-placeholder')?.click());
+  await p.waitForTimeout(500);
+  const cdp = await ctx.newCDPSession(p);
+  const frames = []; let n = 0;
+  cdp.on('Page.screencastFrame', async f => {
+    const name = `${OUT}/f${String(n++).padStart(5, '0')}.jpg`;
+    fs.writeFileSync(name, Buffer.from(f.data, 'base64'));
+    frames.push({ name, t: f.metadata.timestamp });
+    cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+  });
+  const marks = [];
+  const mark = label => { marks.push({ label, t: Date.now() / 1000 }); console.log('mark', label); };
+  const w = ms => p.waitForTimeout(ms);
+  // smooth mouse glide
+  let cur = [640, 400];
+  const glide = async (x, y, ms = 600) => { const steps = Math.max(8, Math.round(ms / 25)); const [x0, y0] = cur; for (let i = 1; i <= steps; i++) { const k = i / steps, e = k < .5 ? 2*k*k : 1 - Math.pow(-2*k+2, 2)/2; await p.mouse.move(x0 + (x - x0) * e, y0 + (y - y0) * e); await w(ms / steps); } cur = [x, y]; };
+  const tap = async (x, y, ms) => { await glide(x, y, ms); await w(150); await p.mouse.down(); await w(90); await p.mouse.up(); await w(300); };
+  const tapText = async (t, ms) => { let r = await L.box(p, t); await glide(r.x, r.y, ms); r = await L.box(p, t); await tap(r.x, r.y, 120); };
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1280, maxHeight: 800, everyNthFrame: 1 });
+  await p.mouse.move(...cur);
+  mark('home'); await w(2500);
+  await tapText('Free fall.'); mark('card'); await w(3500);
+  await glide(640, 500, 400); await p.mouse.wheel(0, 400); await w(700);
+  await tapText('Set up free fall'); await w(400); mark('setup'); await w(3000);
+  mark('scale');
+  await tap(1150, 266); await p.keyboard.press('Control+A'); await w(200);
+  for (const ch of '100') { await p.keyboard.type(ch); await w(180); }
+  await p.keyboard.press('Enter'); await w(800);
+  const P = (x, y) => [-22.6 + 0.7597 * x, 193 + 0.7597 * y];
+  const drag = async (a, bb, slop = true, steps = 40, dt = 22) => { await glide(a[0], a[1]); await w(200); await p.mouse.down(); const o = slop ? 25 : 0; if (slop) await p.mouse.move(a[0], a[1] - o); const t = [bb[0], bb[1] - o]; for (let i = 1; i <= steps; i++) { const e = i / steps; await p.mouse.move(a[0] + (t[0] - a[0]) * e, a[1] - o + (t[1] - a[1] + o) * e); await w(dt); } await w(250); await p.mouse.up(); cur = t; await w(500); };
+  await drag([269, 384], P(605, 140));
+  await drag([658, 384], P(605, 700));
+  await w(600);
+  mark('waitbox'); await Ph.waitLoopStart(p, 15000); mark('box');
+  await p.evaluate(() => document.querySelectorAll('flt-semantics').forEach(e => { if ((e.getAttribute('aria-label') || '').startsWith('Calibration picture')) e.style.pointerEvents = 'none'; }));
+  mark('boxdrag'); await drag(P(655, 152), P(745, 242), false, 70, 30); mark('boxdone');
+  await w(1500);
+  await tapText('Confirm object'); await w(1200);
+  mark('start');
+  await tapText('Start experiment'); await w(2500);
+  mark('live'); await glide(700, 600, 800); await w(1500);
+  mark('wait1'); await Ph.waitLoopStart(p, 15000); mark('loop1');
+  await w(6500); await glide(1040, 590, 1500); await w(3500);
+  mark('after');
+  await tapText('Chart position'); mark('pos'); await w(2800);
+  await tapText('Chart velocity'); mark('vel'); await w(3000);
+  mark('end');
+  await cdp.send('Page.stopScreencast');
+  await w(300);
+  await p.screenshot({ path: 'final.png' });
+  fs.writeFileSync('frames.json', JSON.stringify({ frames, marks }));
+  console.log(frames.length, 'frames');
+  await b.close();
+})();
