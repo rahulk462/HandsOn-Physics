@@ -110,37 +110,76 @@ def wait_until_reachable(https_url: str, timeout: float = 90.0) -> bool:
     return False
 
 
-def start_tunnel(port: int) -> subprocess.Popen | None:
+TUNNEL_ATTEMPTS = 6
+TUNNEL_RETRY_S = (5, 10, 20, 30, 45)
+
+
+class Tunnel:
+    """A Cloudflare quick tunnel to the server. Cloudflare sometimes refuses a new quick
+    tunnel for a while (too many from one network at once), so it is retried with
+    growing pauses instead of leaving the teacher with an error."""
+
+    def __init__(self, cloudflared: str, port: int) -> None:
+        self.cloudflared, self.port = cloudflared, port
+        self.process: subprocess.Popen | None = None
+        self.stopped = False
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def stop(self) -> None:
+        self.stopped = True
+        if self.process is not None:
+            self.process.terminate()
+
+    def _run(self) -> None:
+        for attempt in range(TUNNEL_ATTEMPTS):
+            if self.stopped:
+                return
+            if attempt:
+                pause = TUNNEL_RETRY_S[min(attempt - 1, len(TUNNEL_RETRY_S) - 1)]
+                status.message = f"Cloudflare is busy, trying again in {pause} seconds..."
+                time.sleep(pause)
+            status.message = "Getting a secure internet address..."
+            if self._attempt() or self.stopped:
+                return
+        status.state = "failed"
+        status.message = ("The secure address could not be set up. Check this computer "
+                          "is online, then close this window and start again.")
+
+    def _attempt(self) -> bool:
+        """Runs cloudflared until it exits. True once it gave an address (it then runs
+        for the rest of class)."""
+        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        self.process = subprocess.Popen(
+            [self.cloudflared, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{self.port}"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace",
+            creationflags=flags,
+        )
+        shown = False
+        recent: list[str] = []
+        # Keep reading after the address: cloudflared logs for as long as it runs,
+        # and a full pipe would stall it.
+        for line in self.process.stderr:
+            recent = (recent + [line.rstrip()])[-5:]
+            match = TUNNEL_URL.search(line)
+            if match and not shown:
+                shown = True
+                threading.Thread(target=announce, args=(match.group(0),), daemon=True).start()
+        self.process.wait()
+        if not shown and not self.stopped:
+            print("cloudflared stopped without an address:")
+            for line in recent:
+                print("   ", line)
+        return shown
+
+
+def start_tunnel(port: int) -> Tunnel | None:
     cloudflared = find_cloudflared()
     if cloudflared is None:
         status.state = "failed"
         status.message = ("cloudflared is missing. Download the packaged classroom server, "
                           "which includes it, or install cloudflared.")
         return None
-    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-    process = subprocess.Popen(
-        [cloudflared, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace",
-        creationflags=flags,
-    )
-    status.message = "Getting a secure internet address..."
-
-    def watch() -> None:
-        shown = False
-        # Keep reading after the address: cloudflared logs for as long as it runs,
-        # and a full pipe would stall it.
-        for line in process.stderr:
-            match = TUNNEL_URL.search(line)
-            if match and not shown:
-                shown = True
-                threading.Thread(target=announce, args=(match.group(0),), daemon=True).start()
-        if status.state != "ready":
-            status.state = "failed"
-            status.message = ("The secure address could not be set up. Check this computer "
-                              "is online, then close this window and start again.")
-
-    threading.Thread(target=watch, daemon=True).start()
-    return process
+    return Tunnel(cloudflared, port)
 
 
 def announce(https_url: str) -> None:
@@ -255,7 +294,7 @@ def main() -> int:
         server.run()
     finally:
         if tunnel is not None:
-            tunnel.terminate()
+            tunnel.stop()
     return 0
 
 

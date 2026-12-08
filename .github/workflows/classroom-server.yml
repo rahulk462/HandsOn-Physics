@@ -11,6 +11,7 @@ name: Classroom server
 
 on:
   push:
+    branches: [main]
     paths: [backend/**, physics_engine/**, .github/workflows/classroom-server.yml]
   pull_request:
     branches: [main]
