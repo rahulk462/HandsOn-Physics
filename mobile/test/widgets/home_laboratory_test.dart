@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hands_on_physics/experiments/catalog.dart';
 import 'package:hands_on_physics/features/home/home_screen.dart';
 import 'package:hands_on_physics/features/home/widgets/laboratory_diagram.dart';
 import 'package:hands_on_physics/models/experiment_mode.dart';
@@ -54,7 +55,7 @@ void main() {
       tester,
     ) async {
       final container = await open(tester, size, reduced: true);
-      for (final mode in ExperimentMode.values) {
+      for (final mode in experiments.map((e) => e.mode)) {
         final row = find.byKey(ValueKey('select-${mode.name}'));
         await tester.ensureVisible(row);
         await tester.tap(row);

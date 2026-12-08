@@ -66,7 +66,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel(RegExp('Change experiment')));
     await tester.pumpAndSettle();
-    final last = find.widgetWithText(ListTile, 'Lenses and mirrors');
+    final last = find.widgetWithText(ListTile, 'Sound');
     await tester.scrollUntilVisible(
       last,
       100,
@@ -83,8 +83,8 @@ void main() {
     expect(session.stopped, greaterThan(0));
     expect(
       container.read(experimentSettingsProvider).mode,
-      ExperimentMode.optics,
+      ExperimentMode.sound,
     );
-    expect(find.text('lab optics'), findsOneWidget);
+    expect(find.text('lab sound'), findsOneWidget);
   });
 }
