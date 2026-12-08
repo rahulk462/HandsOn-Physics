@@ -512,7 +512,7 @@ class _RecordingBanner extends ConsumerWidget {
     final message = switch (state.recordingPhase) {
       RecordingPhase.idle =>
         'Moving fast? Record 3 seconds, then every saved frame is analyzed, '
-            'so none are skipped.',
+            'so none are skipped. Bright light cuts blur.',
       RecordingPhase.recording =>
         'Recording ${(state.recordingProgress * 100).round()}%. Start the motion now. Keep the camera still.',
       RecordingPhase.analyzing =>
