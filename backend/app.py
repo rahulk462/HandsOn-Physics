@@ -54,10 +54,8 @@ import logging
 import math
 import os
 import time
-import traceback
 from uuid import uuid4
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import cv2
 import numpy as np
@@ -68,53 +66,23 @@ from cv_engine.frame_slot import LatestFrameSlot
 from cv_engine.acquisition import propose_region
 from cv_engine.overlay import TrailHistory, draw_overlay
 from cv_engine.pipeline import PipelineConfig, TrackingPipeline
-from cv_engine.preprocess import PreprocessedFrame, decode_jpeg, preprocess_frame
+from cv_engine.preprocess import decode_jpeg, preprocess_frame
 from physics_stage import PhysicsSession
+# Shared with the in-browser tracker (browser_session.py), which has no FastAPI.
+from frame_processing import (  # noqa: F401  (re-exported for scripts and tests)
+    SERVER_VERSION, WORKING_WIDTH, FrameAnalyzer, FrameDecodeError, IncomingFrame,
+    _process, _process_with_physics, describe_failure,
+)
 
-WORKING_WIDTH = int(os.environ.get("CV_WORKING_WIDTH", "640"))
 MAX_FRAME_BYTES = 512 * 1024
 MAX_CONTROL_CHARS = 4096
 logger = logging.getLogger(__name__)
-
-# Render sets RENDER_GIT_COMMIT to the deployed commit, so /health and error
-# reports show whether a fix is live yet.
-SERVER_VERSION = os.environ.get("RENDER_GIT_COMMIT", "")[:7] or "local"
-_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_OWN_CODE = tuple(os.path.join(_REPO_ROOT, d) + os.sep for d in ("backend", "physics_engine"))
-
-
-class FrameDecodeError(ValueError):
-    """The incoming image bytes could not be decoded."""
-
-
-def describe_failure(exc: BaseException) -> dict:
-    """What a crash was and where, for the client: the exception and the innermost
-    line of our own code it went through (numpy, OpenCV and stdlib frames skipped)."""
-    where = None
-    for entry in reversed(traceback.extract_tb(exc.__traceback__)):
-        path = os.path.abspath(entry.filename)
-        if path.startswith(_OWN_CODE):
-            where = f"{os.path.relpath(path, _REPO_ROOT).replace(os.sep, '/')}:{entry.lineno} in {entry.name}"
-            break
-    return {"kind": type(exc).__name__, "detail": str(exc)[:300], "where": where, "server": SERVER_VERSION}
-
-# Takes a preprocessed frame and returns result fields ("objects", "calibration").
-FrameAnalyzer = Callable[[PreprocessedFrame], dict]
-
 
 def default_config() -> PipelineConfig:
     config = PipelineConfig(detector=os.environ.get("CV_DETECTOR", "motion"))
     if colors := os.environ.get("CV_COLORS"):
         config.colors = [c.strip() for c in colors.split(",") if c.strip()]
     return config
-
-
-@dataclass
-class IncomingFrame:
-    data: bytes
-    meta: dict
-    received_at: float
-    received_monotonic: float = field(default_factory=time.perf_counter)
 
 
 app = FastAPI(title="HandsOn Physics CV engine")
@@ -348,52 +316,6 @@ async def frames_ws(ws: WebSocket) -> None:
         pipeline.close()
         ws.app.state.debug.pop(conn_id, None)
         ws.app.state.active_sessions.discard(session_id)
-
-
-def _process(frame: IncomingFrame, analyzer: FrameAnalyzer) -> tuple[dict, np.ndarray]:
-    started = time.perf_counter()
-    try:
-        img = decode_jpeg(frame.data)
-    except ValueError as exc:
-        raise FrameDecodeError(str(exc)) from exc
-    decoded = time.perf_counter()
-    pf = preprocess_frame(
-        img,
-        frame_id=int(frame.meta["frame_id"]),
-        timestamp=frame.meta.get("timestamp", frame.received_at),
-        working_width=WORKING_WIDTH,
-        meta=frame.meta,
-    )
-    preprocessed = time.perf_counter()
-    analyzed = analyzer(pf)
-    finished = time.perf_counter()
-    return {
-        "type": "frame",
-        "frame_id": pf.frame_id,
-        "timestamp": pf.timestamp,
-        "timestamp_source": "capture" if frame.meta.get("timestamp") is not None else "server_receive",
-        "size": list(pf.size),
-        "source_size": list(pf.source_size),
-        "scale": round(pf.scale, 5),
-        **analyzed,
-        "timing_ms": {
-            "decode": round((decoded - started) * 1000, 3),
-            "preprocess": round((preprocessed - decoded) * 1000, 3),
-            "tracking": round((finished - preprocessed) * 1000, 3),
-        },
-    }, img
-
-
-def _process_with_physics(
-    frame: IncomingFrame, pipeline: TrackingPipeline, physics: PhysicsSession
-) -> tuple[dict, np.ndarray]:
-    result, image = _process(frame, pipeline)
-    session_settings = pipeline.session
-    started = time.perf_counter()
-    if session_settings.get("mode") is not None:
-        result = physics.process_frame(result, session_settings)
-    result["timing_ms"]["physics"] = round((time.perf_counter() - started) * 1000, 3)
-    return result, image
 
 
 DEBUG_PAGE = """<!doctype html><html><head><meta name="viewport" content="width=device-width">

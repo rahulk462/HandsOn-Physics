@@ -12,6 +12,7 @@ import '../../core/logging/debug_log.dart';
 import '../../services/camera/camera_or_test_video.dart';
 import '../../services/camera/frame_source.dart';
 import '../../services/download/open_link.dart';
+import '../../services/network/local_tracker.dart';
 import '../../state/experiment_settings.dart';
 import '../../state/session_controller.dart';
 import '../debug/copy_debug_log.dart';
@@ -304,6 +305,12 @@ class _BackendFormState extends ConsumerState<_BackendForm> {
     if (validateBackendUrl(url) == null) _settings.setBackendUrl(url);
   }
 
+  void _useThisDevice() {
+    _text.text = LocalTracker.url;
+    _onChanged(_text.text);
+    _runTest();
+  }
+
   void _useDefault() {
     _text.text = AppConfig.defaultBackendUrl;
     _onChanged(_text.text);
@@ -359,7 +366,10 @@ class _BackendFormState extends ConsumerState<_BackendForm> {
               errorText: _error,
               errorMaxLines: 3,
               // Break before the example so the address never wraps.
-              helperText: pageNeedsWss
+              helperText: LocalTracker.isLocal(_text.text)
+                  ? 'local://browser tracks on this device, at the\n'
+                        "camera's full rate. No server needed."
+                  : pageNeedsWss
                   ? 'Starts on the hosted backend. For a laptop, enter\n'
                         'its tunnel address, like name.trycloudflare.com'
                   : 'Starts on the hosted backend. For a laptop on the\n'
@@ -377,12 +387,17 @@ class _BackendFormState extends ConsumerState<_BackendForm> {
                 icon: const Icon(AppIcons.plugs, size: 18),
                 label: const Text('Test connection'),
               ),
+              if (LocalTracker.supported && !LocalTracker.isLocal(_text.text))
+                TextButton(
+                  onPressed: _useThisDevice,
+                  child: const Text('Track on this device'),
+                ),
               if (_text.text.trim() != AppConfig.defaultBackendUrl)
                 TextButton(
                   onPressed: _useDefault,
                   child: Text(
                     isHostedBackend(AppConfig.defaultBackendUrl)
-                        ? 'Use the hosted backend'
+                        ? 'Use the online server'
                         : 'Use the default address',
                   ),
                 ),

@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../models/physics_state.dart';
 import '../../models/session_config.dart';
 import '../../models/vec2.dart';
+import 'local_tracker.dart';
 
 class AcquisitionProposal {
   const AcquisitionProposal(this.box, this.reason);
@@ -20,7 +20,7 @@ class AcquisitionClient {
     Vec2 point,
     EncodedFrame frame,
   ) async {
-    final channel = WebSocketChannel.connect(Uri.parse(url));
+    final channel = connectBackend(Uri.parse(url));
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     try {
       await channel.ready.timeout(const Duration(seconds: 10));

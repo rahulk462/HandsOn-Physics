@@ -8,6 +8,7 @@ import '../core/config/app_config.dart';
 import '../core/logging/debug_log.dart';
 import '../models/calibration.dart';
 import '../models/experiment_mode.dart';
+import '../services/network/local_tracker.dart';
 import '../services/network/recorded_analysis.dart';
 import '../services/network/capture_export.dart';
 import '../models/physics_state.dart';
@@ -41,6 +42,7 @@ class SessionState {
     this.recordingMessage,
     this.recordedLatest,
     this.fromVideo = false,
+    this.backendNotice,
   });
 
   final SessionPhase phase;
@@ -75,6 +77,10 @@ class SessionState {
   /// The session plays a video file instead of streaming the camera.
   final bool fromVideo;
 
+  /// Why tracking moved from this device to the online server, until the
+  /// student dismisses it.
+  final String? backendNotice;
+
   bool get recordingBusy =>
       recordingPhase == RecordingPhase.recording ||
       recordingPhase == RecordingPhase.analyzing;
@@ -99,6 +105,8 @@ class SessionState {
     String? recordingMessage,
     PhysicsState? recordedLatest,
     bool? fromVideo,
+    String? backendNotice,
+    bool clearBackendNotice = false,
   }) => SessionState(
     phase: phase ?? this.phase,
     connection: connection ?? this.connection,
@@ -117,6 +125,9 @@ class SessionState {
     recordingMessage: recordingMessage ?? this.recordingMessage,
     recordedLatest: recordedLatest ?? this.recordedLatest,
     fromVideo: fromVideo ?? this.fromVideo,
+    backendNotice: clearBackendNotice
+        ? null
+        : (backendNotice ?? this.backendNotice),
   );
 }
 
@@ -780,9 +791,33 @@ class SessionController extends Notifier<SessionState> {
     _foundOnce = false;
     final socket = PhysicsSocket(url);
     _socket = socket;
+    final local = LocalTracker.isLocal(url);
+    _localProcessMs.clear();
+    _localStartTimer?.cancel();
+    if (local) {
+      // A slow school network can take a while to download the tracker; past
+      // this, the online server is the better bet.
+      _localStartTimer = Timer(localStartTimeout, () {
+        if (socket == _socket && socket.status != ConnectionStatus.live) {
+          _fallBackToServer(
+            'The tracker on this device took too long to start. '
+            'Using the online server instead.',
+          );
+        }
+      });
+    }
     _subscriptions
       ..add(
         socket.statusChanges.listen((status) {
+          if (local && status == ConnectionStatus.offline) {
+            _fallBackToServer(
+              "This browser couldn't run the tracker on this device "
+              '(${LocalTracker.failure ?? 'it stopped'}). '
+              'Using the online server instead.',
+            );
+            return;
+          }
+          if (status == ConnectionStatus.live) _localStartTimer?.cancel();
           if (status == ConnectionStatus.live) {
             final calibration = ref.read(calibrationProvider);
             _selectionFrame = calibration.selectionFrame;
@@ -796,6 +831,7 @@ class SessionController extends Notifier<SessionState> {
           switch (message) {
             case StateMessage(state: final physics):
               _logState(physics, socket.lastRttMs);
+              if (local) _checkLocalSpeed(physics);
               _hasPhysics = true;
               _onState(physics);
             // Until the physics stage answers, the CV report still says
@@ -821,6 +857,53 @@ class SessionController extends Notifier<SessionState> {
       (_) => _pumpFrame(),
     );
   }
+
+  /// How long the tracker on this device may take to download and start.
+  static const localStartTimeout = Duration(seconds: 60);
+
+  /// Tracking time per frame above which this device is slower than the
+  /// online server: about 8 frames a second.
+  static const localTooSlowMs = 120.0;
+
+  /// Frames measured before judging this device's speed.
+  static const localSpeedSamples = 30;
+
+  final List<double> _localProcessMs = [];
+  Timer? _localStartTimer;
+
+  void _checkLocalSpeed(PhysicsState physics) {
+    final ms = physics.processMs;
+    if (ms == null || _localProcessMs.length >= localSpeedSamples) return;
+    _localProcessMs.add(ms);
+    if (_localProcessMs.length < localSpeedSamples) return;
+    final sorted = [..._localProcessMs]..sort();
+    final median = sorted[sorted.length ~/ 2];
+    log.i(
+      'Tracking on this device: median ${median.toStringAsFixed(1)} ms '
+      'a frame over ${sorted.length} frames',
+    );
+    if (median > localTooSlowMs) {
+      _fallBackToServer(
+        'This device tracks too slowly (${median.round()} ms a frame). '
+        'Using the online server instead.',
+      );
+    }
+  }
+
+  /// Moves tracking to the online server, once, saying why.
+  void _fallBackToServer(String reason) {
+    _localStartTimer?.cancel();
+    final settings = ref.read(experimentSettingsProvider);
+    if (!LocalTracker.isLocal(settings.backendUrl)) return;
+    log.w(reason);
+    state = state.copyWith(backendNotice: reason);
+    ref
+        .read(experimentSettingsProvider.notifier)
+        .setBackendUrl(AppConfig.defaultBackendUrl);
+  }
+
+  void dismissBackendNotice() =>
+      state = state.copyWith(clearBackendNotice: true);
 
   /// Sends one frame if the socket has room. Called at the target FPS.
   Future<void> _pumpFrame() async {
@@ -1138,6 +1221,7 @@ class SessionController extends Notifier<SessionState> {
       text.length <= 300 ? text : '${text.substring(0, 300)}...';
 
   void _stopSocket() {
+    _localStartTimer?.cancel();
     _observationTimer?.cancel();
     _observationTimer = null;
     _frameTimer?.cancel();

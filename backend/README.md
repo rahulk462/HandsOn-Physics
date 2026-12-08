@@ -63,6 +63,21 @@ and prints its `wss://` address, which works from any network (about 35 ms
 a frame). It needs cloudflared (`winget install Cloudflare.cloudflared`),
 and the address changes every time it starts.
 
+### Tracking in the browser (the default on the web)
+
+The web app runs this tracker on the student's own device: `browser_session.py`
+answers the same messages as `/ws/frames`, inside Pyodide (Python compiled to
+WebAssembly, with numpy and OpenCV) in a Web Worker. `frame_processing.py` holds
+the per-frame code both share. The app's backend address for it is
+`local://browser`. In a cloud test browser it tracked a moving ball in about
+16 ms a frame, and the first load (about 27 MB, then cached) took about 4 s.
+The app falls back to the online server by itself if the device can't start
+the tracker within a minute, or tracks slower than about 8 frames a second.
+
+The deploy workflow adds the files with `mobile/tool/local_tracker.sh`, which
+serves Pyodide from the site itself so school networks that block CDNs still
+work. Without them (`flutter run`), the app uses the server.
+
 ### Classroom server (for teachers, no setup)
 
 The hosted free-tier server shares a tenth of a CPU: measured on 2026-12-08 it

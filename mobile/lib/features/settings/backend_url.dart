@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../services/network/local_tracker.dart';
 import '../../services/network/physics_socket.dart';
 
 /// The port and path `backend/serve_lan.py` serves on.
@@ -14,6 +15,7 @@ const _framesPath = '/ws/frames';
 /// read is returned trimmed, for [validateBackendUrl] to explain.
 String normalizeBackendUrl(String text) {
   final value = text.trim();
+  if (LocalTracker.isLocal(value)) return LocalTracker.url;
   final bare = !value.contains('://');
   final uri = Uri.tryParse(bare ? 'ws://$value' : value);
   if (value.isEmpty || uri == null || uri.host.isEmpty) return value;
@@ -49,6 +51,11 @@ bool _isInternetName(String host) =>
 String? validateBackendUrl(String text, {Uri? page}) {
   final value = text.trim();
   if (value.isEmpty) return 'Enter the backend address';
+  if (LocalTracker.isLocal(value)) {
+    return LocalTracker.supported
+        ? null
+        : "This browser can't track on this device. Use a server address.";
+  }
   final uri = Uri.tryParse(value);
   if (uri == null || !uri.hasScheme) {
     return 'Start with ws://, for example ws://192.168.1.20:8000/ws/frames';
@@ -102,6 +109,10 @@ Future<Duration> testBackend(
   Duration retryDelay = const Duration(seconds: 2),
   Future<Duration> Function(String url, Duration timeout) probe = _probe,
 }) async {
+  // The tracker on this device may still be downloading.
+  if (LocalTracker.isLocal(url)) {
+    return probe(url, const Duration(seconds: 90));
+  }
   if (!isHostedBackend(url)) return probe(url, const Duration(seconds: 3));
   final waited = Stopwatch()..start();
   while (true) {

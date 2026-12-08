@@ -8,6 +8,7 @@ import '../../core/config/app_config.dart';
 import '../../core/logging/debug_log.dart';
 import '../../models/physics_state.dart';
 import '../../models/session_config.dart';
+import 'local_tracker.dart';
 
 enum ConnectionStatus {
   /// Not started, or stopped on purpose.
@@ -35,7 +36,7 @@ class PhysicsSocket {
     this.url, {
     WebSocketChannel Function(Uri uri)? connector,
     Duration Function()? clock,
-  }) : _connector = connector ?? WebSocketChannel.connect,
+  }) : _connector = connector ?? connectBackend,
        _clock = clock ?? _stopwatchClock();
 
   final String url;
@@ -194,7 +195,7 @@ class PhysicsSocket {
   static Future<Duration> probe(
     String url, {
     Duration timeout = const Duration(seconds: 3),
-    WebSocketChannel Function(Uri uri) connector = WebSocketChannel.connect,
+    WebSocketChannel Function(Uri uri) connector = connectBackend,
   }) async {
     final stopwatch = Stopwatch()..start();
     final channel = connector(Uri.parse(url));
