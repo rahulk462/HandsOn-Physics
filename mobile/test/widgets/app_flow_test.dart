@@ -310,7 +310,7 @@ void main() {
       findsOneWidget,
       reason: 'opening settings checks the hosted backend straight away',
     );
-    expect(find.text('Use the hosted backend'), findsNothing);
+    expect(find.text('Use the online server'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'ftp://10.0.0.5:8000');
     await tester.pump(const Duration(seconds: 1));
@@ -348,7 +348,7 @@ void main() {
       'wss://name.trycloudflare.com/ws/frames',
     );
 
-    await tester.tap(find.text('Use the hosted backend'));
+    await tester.tap(find.text('Use the online server'));
     await tester.pump(const Duration(seconds: 1));
     expect(
       container.read(experimentSettingsProvider).backendUrl,

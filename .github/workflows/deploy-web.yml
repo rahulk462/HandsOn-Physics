@@ -14,7 +14,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    paths: [mobile/**, .github/workflows/deploy-web.yml]
+    paths: [mobile/**, backend/**, physics_engine/**, .github/workflows/deploy-web.yml]
   workflow_dispatch:
 
 permissions:
@@ -50,6 +50,17 @@ jobs:
       - run: flutter build web --release --no-web-resources-cdn --base-href /HandsOn-Physics/ ${BACKEND_URL:+--dart-define=BACKEND_URL=$BACKEND_URL}
         env:
           BACKEND_URL: ${{ vars.BACKEND_URL }}
+
+      # Tracking on the student's own device: Pyodide with numpy and OpenCV,
+      # and the backend's Python tracker, served from the site itself
+      # (build/web/local_tracker/). The Pyodide download is cached.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/pyodide
+          key: pyodide-314.0.8
+      - run: tool/local_tracker.sh build/web
+        env:
+          PYODIDE_CACHE: ${{ runner.temp }}/pyodide
 
       - uses: actions/upload-pages-artifact@v3
         with:

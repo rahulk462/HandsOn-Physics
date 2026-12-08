@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/config/app_config.dart';
 import '../core/logging/debug_log.dart';
 import '../features/settings/backend_url.dart';
+import '../services/network/local_tracker.dart';
 import '../models/experiment_mode.dart';
 import '../models/rolling_shape.dart';
 
@@ -67,8 +68,14 @@ class ExperimentSettingsController extends Notifier<ExperimentSettings> {
   ExperimentSettings build() {
     final linked = linkedBackendUrl();
     if (linked != null) log.i('Backend from the classroom link: $linked');
+    // Tracking on this device keeps up with the camera; the shared online
+    // server is slower and lags. The session falls back to the server if this
+    // device can't start the tracker or runs it too slowly.
+    final local = linked == null && LocalTracker.supported;
+    if (local) LocalTracker.preload();
     return ExperimentSettings(
-      backendUrl: linked ?? AppConfig.defaultBackendUrl,
+      backendUrl:
+          linked ?? (local ? LocalTracker.url : AppConfig.defaultBackendUrl),
     );
   }
 

@@ -19,6 +19,7 @@ import '../../state/session_controller.dart';
 import '../../state/video_input.dart';
 import '../debug/copy_debug_log.dart';
 import '../settings/backend_url.dart';
+import '../../services/network/local_tracker.dart';
 import '../video/video_widgets.dart';
 import 'server_error_text.dart';
 import 'widgets/experiment_stage.dart';
@@ -387,13 +388,21 @@ class _StatusChip extends ConsumerWidget {
     final connection = ref.watch(sessionProvider.select((s) => s.connection));
     final latency = ref.watch(sessionProvider.select((s) => s.latencyMs));
     final fromVideo = ref.watch(sessionProvider.select((s) => s.fromVideo));
+    final onDevice = LocalTracker.isLocal(
+      ref.watch(experimentSettingsProvider.select((s) => s.backendUrl)),
+    );
 
     // The broadcast icon already says live, so the round trip stands alone.
     final (IconData icon, String text) = switch (connection) {
       _ when fromVideo => (AppIcons.filmStrip, 'Video'),
+      ConnectionStatus.live when onDevice => (AppIcons.broadcast, 'On device'),
       ConnectionStatus.live => (
         AppIcons.broadcast,
         latency == null ? 'Live' : '${latency.round()} ms',
+      ),
+      ConnectionStatus.connecting when onDevice => (
+        AppIcons.arrowClockwise,
+        'Starting tracker',
       ),
       ConnectionStatus.connecting => (AppIcons.arrowClockwise, 'Connecting'),
       ConnectionStatus.offline => (AppIcons.wifiSlash, 'Offline'),
@@ -402,7 +411,7 @@ class _StatusChip extends ConsumerWidget {
 
     return Semantics(
       liveRegion: true,
-      label: connection == ConnectionStatus.live && latency != null
+      label: connection == ConnectionStatus.live && latency != null && !onDevice
           ? 'Live, $text round trip'
           : text,
       excludeSemantics: true,
@@ -450,7 +459,19 @@ class _Banners extends ConsumerWidget {
       sessionProvider.select((s) => s.serverErrorCount),
     );
 
+    final notice = ref.watch(sessionProvider.select((s) => s.backendNotice));
     final banners = <Widget>[
+      if (notice != null)
+        _Banner(
+          icon: AppIcons.info,
+          message: notice,
+          actions: [
+            (
+              'Dismiss',
+              ref.read(sessionProvider.notifier).dismissBackendNotice,
+            ),
+          ],
+        ),
       if (ref.watch(sessionProvider.select((s) => s.fromVideo)))
         const _VideoBanner(),
       if (AppConfig.showRecordingUi &&
