@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const L = require('./lib.js');
+const Ph = require('./phase.js');
 const fs = require('fs');
 const OUT = require('path').resolve('frames');
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT);
@@ -15,11 +16,11 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('pointerup', e => { c.style.transform = 'scale(1)'; c.style.background = 'rgba(255,255,255,0.85)'; }, true);
 });`;
 (async () => {
-  const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + require('path').resolve('drop.y4m')] });
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, permissions: ['camera', 'microphone'] });
   await ctx.addInitScript(cursorScript);
   const p = await ctx.newPage();
-  await p.goto('http://localhost:8080/');
+  await p.goto('http://localhost:8080/' + (process.env.SERVER ? '?server=' + process.env.SERVER : ''));
   await p.waitForTimeout(5000);
   await p.evaluate(() => document.querySelector('flt-semantics-placeholder')?.click());
   await p.waitForTimeout(500);
@@ -43,46 +44,30 @@ window.addEventListener('DOMContentLoaded', () => {
   await p.mouse.move(...cur);
   mark('home'); await w(2500);
   await tapText('Free fall.'); mark('card'); await w(3500);
-  await tapText('Close experiment'); await w(600);
-  mark('open');
-  const r = await L.box(p, 'Analyze a recorded video instead');
-  await glide(r.x, r.y); await p.screenshot({path:'dbg.png'});
-  const [fc] = await Promise.all([p.waitForEvent('filechooser'), (async () => { const q = await L.box(p, 'Analyze a recorded video instead'); await p.mouse.click(q.x, q.y); })()]);
-  await w(700);
-  await fc.setFiles(require('path').resolve('drop.webm'));
-  await w(3500);
-  mark('setup');
-  await tap(80, 716); mark('play'); await w(2600);  // play the clip once
-  await tap(160, 716, 400); await w(600); await p.screenshot({path:'dbg.png'});
+  await glide(640, 500, 400); await p.mouse.wheel(0, 400); await w(700);
+  await tapText('Set up free fall'); await w(400); mark('setup'); await w(3000);
   mark('scale');
-  await tap(1150, 520); await p.keyboard.press('Control+A'); await w(200);
+  await tap(1150, 266); await p.keyboard.press('Control+A'); await w(200);
   for (const ch of '100') { await p.keyboard.type(ch); await w(180); }
   await p.keyboard.press('Enter'); await w(800);
-  const k = 280 / 720, ox = 324, oy = 193; const P = (x, y) => [ox + x * k, oy + y * k];
-  const drag = async (a, bb) => { await glide(a[0], a[1]); await w(200); await p.mouse.down(); await p.mouse.move(a[0], a[1] - 25); const t = [bb[0], bb[1] - 25]; for (let i = 1; i <= 40; i++) { const e = i / 40; await p.mouse.move(a[0] + (t[0] - a[0]) * e, a[1] - 25 + (t[1] - a[1] + 25) * e); await w(22); } await w(150); await p.mouse.up(); cur = t; await w(500); };
-  await drag([406, 367], P(275, 190));
-  await drag([520, 367], P(275, 1090));
-  await w(800);
-  mark('mark');
-  await tap(...P(430, 250)); await w(1200);
-  await glide(1100, 500); await p.mouse.wheel(0, 400); await w(900);
+  const P = (x, y) => [-22.6 + 0.7597 * x, 193 + 0.7597 * y];
+  const drag = async (a, bb, slop = true, steps = 40, dt = 22) => { await glide(a[0], a[1]); await w(200); await p.mouse.down(); const o = slop ? 25 : 0; if (slop) await p.mouse.move(a[0], a[1] - o); const t = [bb[0], bb[1] - o]; for (let i = 1; i <= steps; i++) { const e = i / steps; await p.mouse.move(a[0] + (t[0] - a[0]) * e, a[1] - o + (t[1] - a[1] + o) * e); await w(dt); } await w(250); await p.mouse.up(); cur = t; await w(500); };
+  await drag([269, 384], P(605, 140));
+  await drag([658, 384], P(605, 700));
+  await w(600);
+  mark('waitbox'); await Ph.waitLoopStart(p, 15000); mark('box');
+  await p.evaluate(() => document.querySelectorAll('flt-semantics').forEach(e => { if ((e.getAttribute('aria-label') || '').startsWith('Calibration picture')) e.style.pointerEvents = 'none'; }));
+  mark('boxdrag'); await drag(P(655, 152), P(745, 242), false, 70, 30); mark('boxdone');
+  await w(1500);
   await tapText('Confirm object'); await w(1200);
   mark('start');
-  await tapText('Start experiment'); await w(3000);
-  mark('analyze');
-  await tapText('Analyze video');
-  for (let i = 0; i < 60; i++) { await w(1000); if (/Analyze again/.test(await L.labels(p))) break; }
-  mark('done'); await w(2500);
-  // jump to just before release, then step through the fall
-  mark('scrub');
-  await tap(148 + (862 - 148) * (33 / 95), 776, 800); await w(800);
-  const nx = await L.box(p, 'Next frame'); await glide(nx.x, nx.y); mark('step');
-  for (let i = 0; i < 27; i++) { await p.mouse.down(); await w(60); await p.mouse.up(); await w(i < 4 ? 650 : 380); }
-  mark('charts'); await w(1500);
+  await tapText('Start experiment'); await w(2500);
+  mark('live'); await glide(700, 600, 800); await w(1500);
+  mark('wait1'); await Ph.waitLoopStart(p, 15000); mark('loop1');
+  await w(6500); await glide(1040, 590, 1500); await w(3500);
+  mark('after');
   await tapText('Chart position'); mark('pos'); await w(2800);
-  await tapText('Chart acceleration'); mark('acc'); await w(2800);
-  await tapText('Chart velocity'); mark('vel'); await w(2000);
-  mark('theory'); await glide(1100, 220); await w(4000);
+  await tapText('Chart velocity'); mark('vel'); await w(3000);
   mark('end');
   await cdp.send('Page.stopScreencast');
   await w(300);

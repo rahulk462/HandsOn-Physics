@@ -16,6 +16,12 @@ FLOOR = 2000.0  # below the frame: the ball falls out of view
 HOLD = 0.6               # s at rest before release
 TOTAL = 1.6
 out = sys.argv[1]
+LIVE = out.endswith('.y4m')
+STICK_X = 230
+if LIVE:  # a landscape webcam view, looped by the fake camera
+    W, H, PX_PER_M, STICK_TOP, BALL_X, Y0, STICK_X = 1280, 720, 560.0, 140, 700, 190.0, 560
+    BALL_R = 0.045 * PX_PER_M
+    HOLD, TOTAL, FPS = 9.0, 10.0, 60
 
 font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 22 * SS)
 
@@ -28,7 +34,7 @@ def background():
         d.rectangle([0, y, W * SS, y + 4], fill=(c, c + 4, c + 10))
     # floor
     # metre stick
-    x0, x1 = 230 * SS, 290 * SS
+    x0, x1 = STICK_X * SS, (STICK_X + 60) * SS
     top, bot = int(STICK_TOP * SS) - 8 * SS, int((STICK_TOP + PX_PER_M) * SS) + 8 * SS
     d.rectangle([x0, top, x1, bot], fill=(236, 214, 140), outline=(150, 125, 60), width=2 * SS)
     for cm in range(0, 101):
@@ -52,9 +58,9 @@ def ball_y(t):
     y = Y0 + 0.5 * G * PX_PER_M * (t - HOLD) ** 2
     return min(y, FLOOR - BALL_R)
 
+enc = ['-pix_fmt', 'yuv420p', '-f', 'yuv4mpegpipe'] if LIVE else ['-c:v', 'libvpx-vp9', '-b:v', '4M', '-pix_fmt', 'yuv420p']
 proc = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
-                         '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-c:v', 'libvpx-vp9', '-b:v', '4M',
-                         '-pix_fmt', 'yuv420p', '-r', str(FPS), out], stdin=subprocess.PIPE)
+                         '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-'] + enc + ['-r', str(FPS), out], stdin=subprocess.PIPE)
 n = int(TOTAL * FPS)
 for i in range(n):
     t = i / FPS
