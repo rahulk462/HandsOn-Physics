@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 const L = require('./lib.js');
 const fs = require('fs');
-const OUT = 'frames';
+const OUT = require('path').resolve('frames');
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT);
 const cursorScript = `
 window.addEventListener('DOMContentLoaded', () => {
@@ -49,7 +49,7 @@ window.addEventListener('DOMContentLoaded', () => {
   await glide(r.x, r.y); await p.screenshot({path:'dbg.png'});
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), (async () => { const q = await L.box(p, 'Analyze a recorded video instead'); await p.mouse.click(q.x, q.y); })()]);
   await w(700);
-  await fc.setFiles('require('path').resolve('drop.webm')');
+  await fc.setFiles(require('path').resolve('drop.webm'));
   await w(3500);
   mark('setup');
   await tap(80, 716); mark('play'); await w(2600);  // play the clip once
