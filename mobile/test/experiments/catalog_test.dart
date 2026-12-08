@@ -4,15 +4,29 @@ import 'package:hands_on_physics/features/learn/lesson.dart';
 import 'package:hands_on_physics/models/experiment_mode.dart';
 
 void main() {
-  test('every mode has exactly one experiment', () {
+  test('every mode has exactly one experiment, shown or archived', () {
+    final all = [...experiments, ...archivedExperiments];
     for (final mode in ExperimentMode.values) {
       expect(
-        experiments.where((e) => e.mode == mode),
+        all.where((e) => e.mode == mode),
         hasLength(1),
         reason: mode.wireName,
       );
     }
-    expect(experiments, hasLength(ExperimentMode.values.length));
+    expect(all, hasLength(ExperimentMode.values.length));
+  });
+
+  test('archived experiments are hidden but still open', () {
+    expect(archivedExperiments.map((e) => e.mode), [
+      ExperimentMode.waves,
+      ExperimentMode.optics,
+    ]);
+    for (final e in archivedExperiments) {
+      expect(experiments, isNot(contains(e)));
+      expect(Lesson.all, isNot(contains(e.lesson)));
+      expect(experimentFor(e.mode), same(e));
+      expect(Lesson.forMode(e.mode), same(e.lesson));
+    }
   });
 
   test('two-object experiments match their mode', () {

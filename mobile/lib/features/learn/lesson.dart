@@ -82,8 +82,10 @@ class Lesson {
   static Lesson byId(String id) =>
       all.firstWhere((l) => l.id == id, orElse: () => all.first);
 
-  static Lesson forMode(ExperimentMode mode) =>
-      all.firstWhere((l) => l.mode == mode);
+  static Lesson forMode(ExperimentMode mode) => all.firstWhere(
+    (l) => l.mode == mode,
+    orElse: () => experimentFor(mode).lesson,
+  );
 
   /// The lesson after this one, or null after the last.
   Lesson? get next {

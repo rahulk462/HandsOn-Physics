@@ -30,14 +30,18 @@ const List<Experiment> experiments = [
   Energy(),
   CircularMotion(),
   Rotation(),
-  Waves(),
   Sound(),
-  Optics(),
 ];
 
-/// The experiment for [mode].
-Experiment experimentFor(ExperimentMode mode) =>
-    experiments.firstWhere((e) => e.mode == mode);
+/// Experiments taken off the home screen, the lessons and the experiment
+/// picker. Their code, lesson and lab screen are kept so they can come
+/// back: move one into [experiments] and renumber the lessons to restore it.
+const List<Experiment> archivedExperiments = [Waves(), Optics()];
+
+/// The experiment for [mode], archived or not.
+Experiment experimentFor(ExperimentMode mode) => experiments
+    .followedBy(archivedExperiments)
+    .firstWhere((e) => e.mode == mode);
 
 extension ExperimentCatalog on Experiment {
   /// Two digits, such as `01`, from its place in [experiments].

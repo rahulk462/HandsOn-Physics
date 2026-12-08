@@ -300,7 +300,7 @@ class _TopBar extends ConsumerWidget {
     WidgetRef ref,
     ExperimentMode current,
   ) async {
-    // Scroll-controlled and scrollable: all eleven experiments are taller
+    // Scroll-controlled and scrollable: all the experiments are taller
     // than the default half-screen sheet, so later ones were cut off.
     final picked = await showModalBottomSheet<ExperimentMode>(
       context: context,
@@ -331,7 +331,7 @@ class _TopBar extends ConsumerWidget {
                   shrinkWrap: true,
                   padding: const EdgeInsets.only(bottom: AppSpace.md),
                   children: [
-                    for (final m in ExperimentMode.values)
+                    for (final m in experiments.map((e) => e.mode))
                       ListTile(
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: AppSpace.xl,
