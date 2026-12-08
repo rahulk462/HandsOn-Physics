@@ -185,6 +185,27 @@ void main() {
       await channel.server.close();
     });
   }
+  test('two-object recordings initialize both objects first', () async {
+    final channel = ReplyChannel(const Duration(milliseconds: 5));
+    final analyzer = RecordedAnalyzer(
+      socketFactory: (url) => PhysicsSocket(url, connector: (_) => channel),
+    );
+    final results = await analyzer.analyze(
+      url: 'ws://test',
+      config: config,
+      selection: frame(1),
+      secondSelection: frame(2),
+      sequence: RecordedSequence([
+        for (var i = 0; i < 4; i++) frame(3 + i / 30),
+      ]),
+    );
+    expect(results, hasLength(4));
+    expect(channel.sent[0]['type'], 'initialize');
+    expect(channel.sent[1]['type'], 'initialize');
+    expect(channel.sent[1]['target'], 'second');
+    expect(channel.sent.skip(2).every((m) => m['type'] == null), isTrue);
+    await channel.server.close();
+  });
   test(
     'capture continues without any backend and keeps only fresh frames',
     () async {

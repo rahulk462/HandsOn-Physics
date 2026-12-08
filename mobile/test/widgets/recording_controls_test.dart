@@ -52,7 +52,7 @@ class RecordingSession extends SessionController {
   CaptureExport exportRecording() =>
       CaptureExport('test.hop.json', Uint8List.fromList([1, 2, 3]));
   @override
-  Future<void> recordFreeFall() async {
+  Future<void> recordBurst() async {
     recorded++;
     state = state.copyWith(recordingPhase: RecordingPhase.recording);
   }
@@ -101,7 +101,7 @@ void main() {
           ]) {
             expect(find.text(label), findsNothing);
           }
-          expect(find.textContaining('For fast falls, record'), findsNothing);
+          expect(find.textContaining('Moving fast? Record'), findsNothing);
           expect(find.textContaining('Recording 40%'), findsNothing);
           expect(find.textContaining('Analyzing 40%'), findsNothing);
           expect(find.textContaining('Saved recording.'), findsNothing);
@@ -120,6 +120,7 @@ void main() {
 
   testWidgets(
     'download failure reports an error and leaves the capture available',
+    skip: !AppConfig.showCaptureDownload,
     (tester) async {
       final controller = RecordingSession(RecordingPhase.failed);
       await tester.pumpWidget(
@@ -173,7 +174,9 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 100));
         expect(tester.takeException(), isNull);
-        if (phase == RecordingPhase.complete ||
+        if (!AppConfig.showCaptureDownload) {
+          expect(find.text('Download capture'), findsNothing);
+        } else if (phase == RecordingPhase.complete ||
             phase == RecordingPhase.failed) {
           await tester.tap(find.text('Download capture'));
           expect(downloaded!.filename, 'test.hop.json');

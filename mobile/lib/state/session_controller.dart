@@ -154,6 +154,7 @@ class SessionController extends Notifier<SessionState> {
   final RecordedAnalyzer _recordedAnalyzer = RecordedAnalyzer();
   RecordedSequence? _recordedSequence;
   EncodedFrame? _recordedSelection;
+  EncodedFrame? _recordedSecondSelection;
   SessionConfig? _recordedConfig;
   DateTime? _recordedAt;
   Map<String, dynamic> _recordedRuler = const {};
@@ -347,12 +348,11 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  Future<void> recordFreeFall() async {
-    if (state.recordingBusy ||
-        !state.isActive ||
-        ref.read(experimentSettingsProvider).mode != ExperimentMode.freeFall) {
-      return;
-    }
+  /// Records a few seconds at the camera's full rate, then sends every saved
+  /// frame for analysis. Live tracking drops frames whenever the backend is
+  /// busy; this keeps them all, so fast motion is sampled evenly.
+  Future<void> recordBurst() async {
+    if (state.recordingBusy || !state.isActive || state.fromVideo) return;
     final calibration = ref.read(calibrationProvider);
     final selection = calibration.selectionFrame;
     if (selection == null || calibration.pxPerM == null) {
@@ -367,6 +367,7 @@ class SessionController extends Notifier<SessionState> {
     pause();
     _observationTimer?.cancel();
     _recordedSelection = selection;
+    _recordedSecondSelection = _secondFrame(calibration);
     _recordedConfig = _config();
     _recordedSequence = null;
     _recordedAt = DateTime.now().toUtc();
@@ -386,8 +387,7 @@ class SessionController extends Notifier<SessionState> {
         tracked: false,
         trackingStatus: 'recording',
       ),
-      recordingMessage:
-          'Hold briefly, then release. Keep the full fall in view.',
+      recordingMessage: 'Start the motion now. Keep the camera still.',
     );
     try {
       _recordedSequence = await SequenceRecorder().collect(
@@ -439,6 +439,7 @@ class SessionController extends Notifier<SessionState> {
         url: ref.read(experimentSettingsProvider).backendUrl,
         config: config,
         selection: selection,
+        secondSelection: _recordedSecondSelection,
         sequence: sequence,
         onObservation: (observation) {
           if (ref.mounted && epoch == _recordingEpoch) {
@@ -588,6 +589,7 @@ class SessionController extends Notifier<SessionState> {
       }
       // From here on, every time is real time: what physics needs.
       _recordedSelection = realTimeFrame(selection, timing);
+      _recordedSecondSelection = null;
       _recordedSequence = RecordedSequence([
         for (final frame in frames) realTimeFrame(frame, timing),
       ]);
@@ -702,6 +704,7 @@ class SessionController extends Notifier<SessionState> {
     _recordedAnalyzer.cancel();
     _recordedSequence = null;
     _recordedSelection = null;
+    _recordedSecondSelection = null;
     _recordedConfig = null;
     _recordedAt = null;
     _recordedRuler = const {};
