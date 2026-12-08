@@ -315,6 +315,19 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('how-to-use page opens from the corner of home', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('How to use this app'));
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.text('How to use HandsOn Physics'), findsOneWidget);
+    expect(find.text('Set the scale with a ruler'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Choose an experiment'), findsOneWidget);
+    await unmount(tester);
+  });
+
   testWidgets('settings checks the backend address', (tester) async {
     final container = await pumpApp(tester, at: Routes.settings);
 

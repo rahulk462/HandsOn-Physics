@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/about/about_screen.dart';
 import '../../features/calibration/calibration_screen.dart';
 import '../../features/experiment/experiment_screen.dart';
 import '../../features/home/home_screen.dart';
@@ -18,6 +19,7 @@ abstract final class Routes {
   static const calibrate = '/calibrate';
   static const experiment = '/experiment';
   static const settings = '/settings';
+  static const about = '/about';
   static const learn = '/learn/:lesson';
 
   /// A shareable link that opens home with one experiment chosen.
@@ -37,7 +39,7 @@ abstract final class Routes {
 
 /// Flow: home (pick an experiment) → calibrate → experiment, or home →
 /// lab for experiments with their own screen (sound, waves, optics).
-/// Settings is reachable from home and from the experiment's banners.
+/// Settings and the how-to-use page are reachable from home and from the experiment's banners.
 /// Learn pages open from home and lead into setup. `/experiments/<id>`
 /// links straight to one experiment on home, for teachers to share.
 final appRouter = buildAppRouter();
@@ -61,6 +63,7 @@ GoRouter buildAppRouter({String initialLocation = Routes.home}) => GoRouter(
       builder: (_, _) => const ExperimentScreen(),
     ),
     GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),
+    GoRoute(path: Routes.about, builder: (_, _) => const AboutScreen()),
     GoRoute(
       path: '${Routes.experiments}/:id',
       builder: (_, state) => OpenExperiment(id: state.pathParameters['id']!),

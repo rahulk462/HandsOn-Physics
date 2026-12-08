@@ -79,7 +79,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     children: [
                       Row(
                         children: [
-                          const SizedBox(width: 48),
+                          IconButton(
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                            ),
+                            tooltip: 'How to use this app',
+                            onPressed: () => context.push(Routes.about),
+                            icon: const Icon(AppIcons.info, size: 22),
+                          ),
                           Expanded(
                             child: Column(
                               children: [
