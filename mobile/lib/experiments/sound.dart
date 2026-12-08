@@ -205,7 +205,7 @@ TheoryCheck soundBeatCheck({double? beatHz, (double, double)? tonesHz}) =>
 
 const _lesson = Lesson(
   id: 'sound',
-  number: '10',
+  number: '09',
   mode: ExperimentMode.sound,
   title: 'Sound',
   summary:
