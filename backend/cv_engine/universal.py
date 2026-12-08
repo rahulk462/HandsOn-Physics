@@ -51,6 +51,7 @@ UNKNOWN_SPEED = 400.0  # px/s at 320 px wide: how fast an object of unknown spee
 MAX_GAP_S = 0.34  # about 3 fps: the slowest stream the search margin still widens for
 RECENT_FIX_S = 0.5  # a recovery this soon after the last fix still tells the speed
 WEAK_DROP = 0.15  # a match this far below the recent ones is checked against the whole frame
+AMBIGUOUS_APPEARANCE = 0.15  # a coloured rival this much less alike in shape is no lookalike
 
 
 def weighted_scores(search, references, weights):
@@ -267,7 +268,10 @@ class ManualTracker:
                 # frame must pass the strict checks on its own, and only a clearly better
                 # one close enough to have been reached replaces it.
                 debug = self.debug
-                other = self._search(frame, (0, 0, fw, fh), (px, py), 0.0, global_search=True)
+                # The weak match itself is what the whole-frame match competes with, so it
+                # cannot also make that match ambiguous.
+                other = self._search(frame, (0, 0, fw, fh), (px, py), 0.0, global_search=True,
+                                     rival=best)
                 if (other is not None and other.confidence(has_color) >= score + 0.1
                         and math.hypot(other.cx - self._center[0], other.cy - self._center[1])
                         <= 2 * reach + max(w, h)):
@@ -348,7 +352,8 @@ class ManualTracker:
             return None
         return best
 
-    def _search(self, frame: PreprocessedFrame, bounds, predicted, reach, global_search: bool):
+    def _search(self, frame: PreprocessedFrame, bounds, predicted, reach, global_search: bool,
+                rival: _Candidate | None = None):
         left, top, right, bottom = bounds
         has_color = self.color_model is not None
         prob = _back_project(frame, self.color_model, bounds, self.hue_shift) if has_color else None
@@ -397,6 +402,12 @@ class ManualTracker:
                        key=lambda c: c.w * c.h)
             size = max(best.w, best.h)
             for _, other_score, other in passing[1:]:
+                # A lookalike must look like the object, not only share its colour: a red
+                # square that a shrunken ball picture half fits scores well on colour alone.
+                if has_color and other.appearance < best.appearance - AMBIGUOUS_APPEARANCE:
+                    continue
+                if rival is not None and math.hypot(other.cx - rival.cx, other.cy - rival.cy) < max(rival.w, rival.h):
+                    continue
                 if math.hypot(other.cx - best.cx, other.cy - best.cy) > size * 0.6 and score - other_score < 0.08:
                     self.debug["reason"] = "ambiguous_match"
                     return None
