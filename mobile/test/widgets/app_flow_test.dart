@@ -7,6 +7,8 @@ import 'package:hands_on_physics/app.dart';
 import 'package:hands_on_physics/core/config/app_config.dart';
 import 'package:hands_on_physics/core/logging/debug_log.dart';
 import 'package:hands_on_physics/core/routing/router.dart';
+import 'package:hands_on_physics/experiments/catalog.dart';
+import 'package:hands_on_physics/features/home/home_screen.dart';
 import 'package:hands_on_physics/features/lab/lab_screen.dart';
 import 'package:hands_on_physics/features/learn/learn_screen.dart';
 import 'package:hands_on_physics/features/settings/backend_url.dart';
@@ -146,6 +148,18 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
+  /// Opens the chosen experiment's card on the home screen.
+  Future<void> openChosen(WidgetTester tester) async {
+    final mode = ProviderScope.containerOf(
+      tester.element(find.byType(HomeScreen)),
+    ).read(experimentSettingsProvider).mode;
+    // Nodes move round the ring, so call the node rather than aim a tap.
+    tester
+        .widget<InkWell>(find.byKey(ValueKey('select-${mode.name}')))
+        .onTap!();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
   Future<void> selectAndConfirm(WidgetTester tester) async {
     await tester.pump();
     await tester.tap(find.byType(CalibrationStage));
@@ -163,13 +177,12 @@ void main() {
     final container = await pumpApp(tester);
 
     expect(find.text('Choose an experiment'), findsOneWidget);
-    // The list is lazy: scroll the row into existence first.
-    await tester.scrollUntilVisible(
-      find.text('Pendulum'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Pendulum'));
+    for (final item in experiments) {
+      expect(find.text(item.label), findsOneWidget);
+    }
+    tester
+        .widget<InkWell>(find.byKey(const ValueKey('select-pendulum')))
+        .onTap!();
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(container.read(experimentSettingsProvider).mode.label, 'Pendulum');
@@ -185,6 +198,7 @@ void main() {
         .read(experimentSettingsProvider.notifier)
         .setMode(ExperimentMode.sound);
     await tester.pump(const Duration(milliseconds: 400));
+    await openChosen(tester);
     await tester.ensureVisible(find.text('Set up sound'));
     await tester.pump();
     await tester.tap(find.text('Set up sound'));
@@ -202,6 +216,7 @@ void main() {
     final container = await pumpApp(tester);
     expect(find.textContaining('Backend:'), findsOneWidget);
 
+    await openChosen(tester);
     await tester.ensureVisible(find.textContaining('Set up'));
     await tester.pump();
     await tester.tap(find.textContaining('Set up'));
@@ -242,6 +257,7 @@ void main() {
     tester,
   ) async {
     final container = await pumpApp(tester);
+    await openChosen(tester);
     final learn = find.text('Learn the physics of inclined ramp');
     await tester.ensureVisible(learn);
     await tester.pump();
@@ -363,6 +379,7 @@ void main() {
     tester.view.physicalSize = const Size(600, 900) * 3;
     await tester.pump();
 
+    await openChosen(tester);
     await tester.ensureVisible(find.textContaining('Set up'));
     await tester.pump();
     await tester.tap(find.textContaining('Set up'));
@@ -398,6 +415,7 @@ void main() {
   ) async {
     camera.startError = StateError('plugin crashed');
     await pumpApp(tester);
+    await openChosen(tester);
     await tester.ensureVisible(find.textContaining('Set up'));
     await tester.pump();
     await tester.tap(find.textContaining('Set up'));
@@ -421,6 +439,7 @@ void main() {
   ) async {
     camera.sizeless = true;
     await pumpApp(tester);
+    await openChosen(tester);
     await tester.ensureVisible(find.textContaining('Set up'));
     await tester.pump();
     await tester.tap(find.textContaining('Set up'));
@@ -444,6 +463,7 @@ void main() {
       tester,
       acquisition: _Acquisition(fail: true),
     );
+    await openChosen(tester);
     await tester.ensureVisible(find.textContaining('Set up'));
     await tester.pump();
     await tester.tap(find.textContaining('Set up'));
