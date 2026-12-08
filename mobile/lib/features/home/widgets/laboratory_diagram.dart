@@ -83,15 +83,11 @@ class LaboratoryDiagram extends CustomPainter {
       }
     }
     canvas.drawPath(trajectory, faint..strokeWidth = 2);
+    final strobe = experiment.lab == null;
+    if (strobe) {
+      _strobe(canvas, point, scale, ramp: mode == ExperimentMode.ramp);
+    }
     if (mode == ExperimentMode.freeFall) {
-      for (var i = 0; i < 8; i++) {
-        canvas.drawCircle(
-          point(PreviewPhysics.sample(mode, .065 * i).position!),
-          2,
-          Paint()..color = AppColors.inkMutedDark,
-        );
-      }
-      _label(canvas, 'Equal time intervals', point(const Vec2(.43, .43)), size);
       _label(canvas, 'g = 9.81 m/s²', point(const Vec2(.5, .28)), size);
       _arrow(
         canvas,
@@ -198,6 +194,67 @@ class LaboratoryDiagram extends CustomPainter {
       );
     }
     _label(canvas, '0.10 m', rulerEnd + const Offset(8, -8), size);
+    if (strobe) {
+      _label(
+        canvas,
+        'Ghosts are ${(strobeInterval * 1000).round()} ms apart',
+        Offset(size.width, rulerStart.dy - 8),
+        size,
+      );
+    }
+  }
+
+  /// Seconds between strobe flashes.
+  static const strobeInterval = 0.06;
+
+  /// The most exposures drawn behind the object.
+  static const _strobeCount = 8;
+
+  /// A multi-flash photograph: the object where it was at fixed instants,
+  /// fading with age. Equal time between ghosts, so their spacing shows
+  /// speed and its change shows acceleration.
+  void _strobe(
+    Canvas canvas,
+    Offset Function(Vec2) point,
+    double scale, {
+    required bool ramp,
+  }) {
+    final latest = (state.t / strobeInterval).floor() * strobeInterval;
+    Vec2? previous, previousVelocity;
+    for (var k = 0; k < _strobeCount; k++) {
+      final t = latest - k * strobeInterval;
+      if (t < 0) break;
+      final sample = PreviewPhysics.sample(mode, t);
+      final world = sample.position!;
+      // The model loops. Step back from the newer flash with its velocity;
+      // landing far from there means this flash is from the previous run.
+      if (previous != null && previousVelocity != null) {
+        final expected = previous - previousVelocity * strobeInterval;
+        if ((world - expected).length > .03) break;
+      }
+      previous = world;
+      previousVelocity = sample.velocity!;
+      final age = k / _strobeCount;
+      final ghost = Paint()
+        ..color = AppColors.vellum.withValues(alpha: .22 * (1 - age) + .04);
+      final at = point(world);
+      if (ramp || mode.twoObjects) {
+        canvas.save();
+        canvas.translate(at.dx, at.dy);
+        if (ramp) canvas.rotate(25 * math.pi / 180);
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: .05 * scale,
+            height: .05 * scale,
+          ),
+          ghost,
+        );
+        canvas.restore();
+      } else {
+        canvas.drawCircle(at, .025 * scale, ghost);
+      }
+    }
   }
 
   void _physicalVectors(Canvas canvas, Offset origin, double scale) {
