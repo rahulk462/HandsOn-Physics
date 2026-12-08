@@ -51,6 +51,8 @@ UNKNOWN_SPEED = 400.0  # px/s at 320 px wide: how fast an object of unknown spee
 MAX_GAP_S = 0.34  # about 3 fps: the slowest stream the search margin still widens for
 RECENT_FIX_S = 0.5  # a recovery this soon after the last fix still tells the speed
 WEAK_DROP = 0.15  # a match this far below the recent ones is checked against the whole frame
+UNLIKE_DROP = 0.3  # a match this much less alike in shape than recent ones is checked too
+MORE_ALIKE = 0.2  # a whole-frame match this much more alike in shape beats a weak one
 AMBIGUOUS_APPEARANCE = 0.15  # a coloured rival this much less alike in shape is no lookalike
 
 
@@ -125,6 +127,7 @@ class ManualTracker:
         self._scene_lightness = 0.0
         self._lightness_shift = 0.0
         self._recent_score: float | None = None  # typical confidence of recent matches
+        self._recent_appearance: float | None = None  # and how alike in shape they were
         self.visual_only = False
         self._last_verified_time = float('-inf')
 
@@ -261,7 +264,11 @@ class ManualTracker:
         has_color = self.color_model is not None
         if best is not None and self._recent_score is not None:
             score = best.confidence(has_color)
-            if score < self._recent_score - WEAK_DROP:
+            # A square of the object's colour keeps the colour score up, so a match that
+            # suddenly looks much less like the object counts as weak too.
+            unlike = (self._recent_appearance is not None
+                      and best.appearance < self._recent_appearance - UNLIKE_DROP)
+            if score < self._recent_score - WEAK_DROP or unlike:
                 # Much weaker than the recent matches. After a sudden turn the object can be
                 # outside the search, and the background it just left can still match a
                 # little; tracking would stay there. With no reach, every match across the
@@ -272,7 +279,11 @@ class ManualTracker:
                 # cannot also make that match ambiguous.
                 other = self._search(frame, (0, 0, fw, fh), (px, py), 0.0, global_search=True,
                                      rival=best)
-                if (other is not None and other.confidence(has_color) >= score + 0.1
+                # Clearly better overall, or as good and clearly more alike in shape.
+                if (other is not None
+                        and (other.confidence(has_color) >= score + 0.1
+                             or (other.confidence(has_color) >= score
+                                 and other.appearance >= best.appearance + MORE_ALIKE))
                         and math.hypot(other.cx - self._center[0], other.cy - self._center[1])
                         <= 2 * reach + max(w, h)):
                     best, recovered = other, True
@@ -281,8 +292,10 @@ class ManualTracker:
                     self.debug = debug
             else:
                 self._recent_score = 0.8 * self._recent_score + 0.2 * score
+                self._recent_appearance = 0.8 * (self._recent_appearance or best.appearance) + 0.2 * best.appearance
         elif best is not None:
             self._recent_score = best.confidence(has_color)
+            self._recent_appearance = best.appearance
         if best is None:
             best = self._search(frame, (0, 0, fw, fh), (px, py), reach, global_search=True)
         if best is None:

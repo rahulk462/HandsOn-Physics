@@ -63,3 +63,26 @@ def test_fast_bounce_does_not_stick_to_same_coloured_square():
     # Before the fix: 47 on target, then stuck on the square for the rest.
     assert on_target >= 95
     assert wrong <= 2
+
+
+def test_browser_frames_bounce_past_same_coloured_square():
+    """Chrome's JPEGs of the same scene: here the red square kept the colour score up
+    while the shape matched poorly, which the confidence drop alone did not catch."""
+    import json
+    from pathlib import Path
+
+    folder = Path(__file__).parent / "fixtures" / "fast_bounce_browser"
+    truth = json.loads((folder / "truth.json").read_text())["truth"]
+    pipe = TrackingPipeline()
+    x0, y0 = truth[0]
+    pipe.apply_config({"mode": "free_fall", "px_per_m": 400, "target_px": {"x": x0, "y": y0},
+                       "target_bbox": {"x": x0 - 14, "y": y0 - 14, "w": 28, "h": 28},
+                       "frame_size": {"w": W, "h": H}, "initialization_required": True})
+    image = cv2.imread(str(folder / "0.jpg"))
+    assert pipe.initialize(preprocess_frame(image, 0, 1000.0))["status"] == "initialized"
+    for i in range(1, len(truth)):
+        out = pipe(preprocess_frame(cv2.imread(str(folder / f"{i}.jpg")), i, 1000 + i / 30))
+        target = [o for o in out.get("objects", []) if o.get("target")]
+        assert out.get("tracked") and target, f"lost at frame {i}"
+        x, y = truth[i]
+        assert math.hypot(target[0]["pixel"]["x"] - x, target[0]["pixel"]["y"] - y) < 8, f"wrong at frame {i}"
