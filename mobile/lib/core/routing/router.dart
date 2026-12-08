@@ -47,7 +47,11 @@ GoRouter buildAppRouter({String initialLocation = Routes.home}) => GoRouter(
   initialLocation: initialLocation,
   observers: [_LogRoutes()],
   routes: [
-    GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
+    GoRoute(
+      path: Routes.home,
+      // A shared link opens its experiment's card straight away.
+      builder: (_, state) => HomeScreen(openSelected: state.extra == true),
+    ),
     GoRoute(
       path: Routes.calibrate,
       builder: (_, _) => const CalibrationScreen(),

@@ -36,6 +36,17 @@ void main() {
     return ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
   }
 
+  /// Opens the chosen experiment's card, where the diagram lives.
+  Future<void> openChosen(WidgetTester tester) async {
+    final mode = ProviderScope.containerOf(
+      tester.element(find.byType(HomeScreen)),
+    ).read(experimentSettingsProvider).mode;
+    tester
+        .widget<InkWell>(find.byKey(ValueKey('select-${mode.name}')))
+        .onTap!();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
   LaboratoryDiagram diagram(WidgetTester tester) => tester
       .widgetList<CustomPaint>(find.byType(CustomPaint))
       .map((widget) => widget.painter)
@@ -59,7 +70,7 @@ void main() {
         final row = find.byKey(ValueKey('select-${mode.name}'));
         await tester.ensureVisible(row);
         await tester.tap(row);
-        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
         expect(container.read(experimentSettingsProvider).mode, mode);
         expect(diagram(tester).mode, mode);
         expect(diagram(tester).state.position, isNotNull);
@@ -72,6 +83,9 @@ void main() {
         await tester.tap(find.text('Motion vectors'));
         await tester.pump();
         expect(tester.takeException(), isNull);
+        await tester.tap(find.byTooltip('Close experiment'));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byTooltip('Close experiment'), findsNothing);
       }
       await close(tester);
     });
@@ -80,6 +94,7 @@ void main() {
     tester,
   ) async {
     await open(tester, const Size(1440, 1000));
+    await openChosen(tester);
     await tester.pump(const Duration(milliseconds: 180));
     await tester.tap(find.byTooltip('Pause model'));
     await tester.pump();
@@ -100,6 +115,7 @@ void main() {
     tester,
   ) async {
     await open(tester, const Size(390, 844), reduced: true);
+    await openChosen(tester);
     final state = diagram(tester).state;
     await tester.pump(const Duration(seconds: 3));
     expect(diagram(tester).state.t, state.t);
@@ -115,6 +131,7 @@ void main() {
   });
   testWidgets('large text fits a small phone', (tester) async {
     await open(tester, const Size(320, 568), reduced: true, textScale: 1.6);
+    await openChosen(tester);
     await tester.ensureVisible(find.text('Force vectors'));
     await tester.tap(find.text('Force vectors'));
     await tester.pump();
@@ -141,10 +158,15 @@ void main() {
     expect(reached, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(
       container.read(experimentSettingsProvider).mode,
       ExperimentMode.freeFall,
     );
+    expect(find.text('Set up free fall'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Set up free fall'), findsNothing);
     await close(tester);
   });
 }

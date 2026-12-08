@@ -28,7 +28,7 @@ class _OpenExperimentState extends ConsumerState<OpenExperiment> {
       final mode = ExperimentMode.fromWire(widget.id.replaceAll('-', '_'));
       log.i('Opened a link to ${mode.wireName}');
       ref.read(experimentSettingsProvider.notifier).setMode(mode);
-      context.go(Routes.home);
+      context.go(Routes.home, extra: true);
     });
   }
 
