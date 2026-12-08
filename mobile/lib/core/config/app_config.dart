@@ -24,7 +24,25 @@ abstract final class AppConfig {
   /// is at most 17 ms old. Cameras that can't do 60 use their fastest rate.
   static const int captureFps = 60;
 
-  static const bool showRecordingUi = bool.fromEnvironment('SHOW_RECORDING_UI');
+  /// "Record 3 s": save every camera frame first, analyze afterwards, so a
+  /// fast motion is not thinned out by a busy backend. On by default; build
+  /// with `--dart-define=SHOW_RECORDING_UI=false` to hide it.
+  /// Where a teacher downloads the classroom server: a double-click app that
+  /// runs tracking on a school computer at the full frame rate
+  /// (backend/classroom_server.py, built by classroom-server.yml).
+  static const String classroomServerDownload =
+      'https://github.com/rahulk462/HandsOn-Physics/releases/tag/classroom-server';
+
+  static const bool showRecordingUi = bool.fromEnvironment(
+    'SHOW_RECORDING_UI',
+    defaultValue: true,
+  );
+
+  /// Lets a recording be downloaded as a capture file for tracking
+  /// diagnostics. Developers only: `--dart-define=SHOW_CAPTURE_DOWNLOAD=true`.
+  static const bool showCaptureDownload = bool.fromEnvironment(
+    'SHOW_CAPTURE_DOWNLOAD',
+  );
 
   static const Duration frameTimeout = Duration(seconds: 1);
   static const Duration observationExpiry = Duration(seconds: 1);

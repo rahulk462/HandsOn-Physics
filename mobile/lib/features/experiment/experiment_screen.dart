@@ -455,11 +455,24 @@ class _Banners extends ConsumerWidget {
         const _VideoBanner(),
       if (AppConfig.showRecordingUi &&
           !ref.watch(sessionProvider.select((s) => s.fromVideo)) &&
-          ref.watch(experimentSettingsProvider).mode ==
-              ExperimentMode.freeFall &&
           ref.watch(sessionProvider).isActive)
         const _RecordingBanner(),
-      if (connection == ConnectionStatus.offline)
+      if (connection == ConnectionStatus.offline && url == linkedBackendUrl())
+        _Banner(
+          icon: AppIcons.cellSignalSlash,
+          message:
+              "Can't reach the classroom computer. Check its server window "
+              'is still open and says Ready. Retrying.',
+          actions: [
+            (
+              'Use the online server',
+              () => ref
+                  .read(experimentSettingsProvider.notifier)
+                  .setBackendUrl(AppConfig.defaultBackendUrl),
+            ),
+          ],
+        )
+      else if (connection == ConnectionStatus.offline)
         _Banner(
           icon: AppIcons.cellSignalSlash,
           message: isHostedBackend(url)
@@ -512,9 +525,11 @@ class _RecordingBanner extends ConsumerWidget {
     final controller = ref.read(sessionProvider.notifier);
     final downloader = ref.watch(captureDownloaderProvider);
     final message = switch (state.recordingPhase) {
-      RecordingPhase.idle => 'For fast falls, record 3 seconds locally, then analyze every saved frame. The dashed outline is a local estimate; charts use server measurements.',
+      RecordingPhase.idle =>
+        'Moving fast? Record 3 seconds, then every saved frame is analyzed, '
+            'so none are skipped. Bright light cuts blur.',
       RecordingPhase.recording =>
-        'Recording ${(state.recordingProgress * 100).round()}%. Hold briefly, then release. Keep the camera still.',
+        'Recording ${(state.recordingProgress * 100).round()}%. Start the motion now. Keep the camera still.',
       RecordingPhase.analyzing =>
         'Analyzing ${(state.recordingProgress * 100).round()}%. Network delay changes completion time, not sample times.',
       _ => state.recordingMessage ?? 'Recording finished.',
@@ -528,7 +543,9 @@ class _RecordingBanner extends ConsumerWidget {
               if (state.recordingPhase == RecordingPhase.failed &&
                   controller.canRetryRecordedAnalysis)
                 ('Retry analysis', controller.retryRecordedAnalysis),
-              if (downloader != null && controller.canExportRecording)
+              if (AppConfig.showCaptureDownload &&
+                  downloader != null &&
+                  controller.canExportRecording)
                 (
                   'Download capture',
                   () {
@@ -556,7 +573,7 @@ class _RecordingBanner extends ConsumerWidget {
                     }
                   },
                 ),
-              ('Record 3 s', controller.recordFreeFall),
+              ('Record 3 s', controller.recordBurst),
             ],
     );
   }

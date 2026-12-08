@@ -71,6 +71,17 @@ bool _blockedAsMixedContent(Uri backend, Uri page) =>
     backend.scheme == 'ws' &&
     !const {'localhost', '127.0.0.1', '::1'}.contains(backend.host);
 
+/// The backend a classroom link names, as in `...?server=wss://...`, the
+/// link the classroom server (backend/classroom_server.py) shows as text and
+/// as a QR code. Students open it and are connected, with nothing to type.
+/// Null without one, or when the browser couldn't reach what it names.
+String? linkedBackendUrl([Uri? page]) {
+  final named = (page ?? Uri.base).queryParameters['server'];
+  if (named == null || named.trim().isEmpty) return null;
+  final url = normalizeBackendUrl(named);
+  return validateBackendUrl(url, page: page) == null ? url : null;
+}
+
 /// True when the app itself is an https page, like the web app on GitHub
 /// Pages, so a laptop backend has to be reached through a tunnel.
 bool get pageNeedsWss => Uri.base.scheme == 'https';

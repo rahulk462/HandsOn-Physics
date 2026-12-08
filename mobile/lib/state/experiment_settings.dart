@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config/app_config.dart';
 import '../core/logging/debug_log.dart';
+import '../features/settings/backend_url.dart';
 import '../models/experiment_mode.dart';
 import '../models/rolling_shape.dart';
 
@@ -63,7 +64,13 @@ class ExperimentSettings {
 
 class ExperimentSettingsController extends Notifier<ExperimentSettings> {
   @override
-  ExperimentSettings build() => const ExperimentSettings();
+  ExperimentSettings build() {
+    final linked = linkedBackendUrl();
+    if (linked != null) log.i('Backend from the classroom link: $linked');
+    return ExperimentSettings(
+      backendUrl: linked ?? AppConfig.defaultBackendUrl,
+    );
+  }
 
   void setMode(ExperimentMode mode) {
     state = state.copyWith(mode: mode);

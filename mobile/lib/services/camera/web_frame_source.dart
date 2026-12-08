@@ -180,6 +180,101 @@ class WebFrameSource implements FrameSource, LocalVisualSource, CameraChooser {
       'Browser camera is ${_captureVideo.videoWidth}x'
       '${_captureVideo.videoHeight}, ${_previews.length} previews',
     );
+    unawaited(_shortenExposure());
+  }
+
+  /// Longest exposure, in the 100 microsecond units browsers use, that keeps
+  /// a fast ball from smearing: 1/250 s.
+  static const _shortExposure = 40;
+
+  /// Asks for a short exposure where the browser lets a page set one
+  /// (Chrome on Android, some webcams). A fast ball then smears less and
+  /// the tracker finds its edge. If the picture comes out too dark for the
+  /// room, the camera goes back to choosing exposure itself.
+  Future<void> _shortenExposure() async {
+    final stream = _stream;
+    if (stream == null) return;
+    final tracks = stream.getVideoTracks().toDart;
+    if (tracks.isEmpty) return;
+    final track = tracks.first;
+    try {
+      if (!track.has('getCapabilities')) return;
+      final capabilities = track.getCapabilities() as JSObject;
+      final modes = capabilities.getProperty<JSAny?>('exposureMode'.toJS);
+      final range = capabilities.getProperty<JSAny?>('exposureTime'.toJS);
+      if (modes == null || !modes.isA<JSArray>()) return;
+      if (range == null || !range.isA<JSObject>()) return;
+      final manual = (modes as JSArray<JSAny?>).toDart.any(
+        (m) => m.dartify() == 'manual',
+      );
+      if (!manual) return;
+      range as JSObject;
+      final min = (range.getProperty<JSNumber?>('min'.toJS))?.toDartDouble;
+      final max = (range.getProperty<JSNumber?>('max'.toJS))?.toDartDouble;
+      if (min == null || max == null || min > _shortExposure) return;
+      final before = _brightness();
+      final exposure = _shortExposure.clamp(min, max);
+      await track
+          .applyConstraints(
+            {
+                  'advanced': [
+                    {'exposureMode': 'manual', 'exposureTime': exposure},
+                  ],
+                }.jsify()!
+                as web.MediaTrackConstraints,
+          )
+          .toDart;
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      if (!identical(stream, _stream)) return;
+      final after = _brightness();
+      log.i(
+        'Short exposure ${exposure / 10} ms: brightness '
+        '${before?.round()} -> ${after?.round()}',
+      );
+      if (after != null && after < _darkest) {
+        log.i('Too dark for this room, the camera picks exposure again');
+        await track
+            .applyConstraints(
+              {
+                    'advanced': [
+                      {'exposureMode': 'continuous'},
+                    ],
+                  }.jsify()!
+                  as web.MediaTrackConstraints,
+            )
+            .toDart;
+      }
+    } catch (error) {
+      // Optional: a camera that refuses keeps its own exposure.
+      log.i('Could not shorten the exposure: $error');
+    }
+  }
+
+  /// Below this average brightness (of 255) the tracker loses dark objects.
+  static const _darkest = 70;
+
+  /// Average brightness of the newest frame, if one was drawn.
+  /// Drawn on its own canvas: the frame canvas must keep the picture that
+  /// matches its capture time.
+  double? _brightness() {
+    if (_captureVideo.videoWidth == 0) return null;
+    final size = _sizeForWidth(80);
+    final canvas = web.HTMLCanvasElement()
+      ..width = size.width
+      ..height = size.height;
+    final context = canvas.getContext('2d') as web.CanvasRenderingContext2D
+      ..drawImage(_captureVideo, 0, 0, size.width, size.height);
+    final rgba = context
+        .getImageData(0, 0, size.width, size.height)
+        .data
+        .toDart;
+    var sum = 0;
+    var count = 0;
+    for (var i = 0; i < rgba.length; i += 4) {
+      sum += rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29;
+      count++;
+    }
+    return count == 0 ? null : sum / count / 256;
   }
 
   @override

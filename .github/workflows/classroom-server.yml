@@ -1,0 +1,114 @@
+# Builds the classroom server: a download a teacher double-clicks to run
+# tracking on a school computer at the full frame rate. It bundles Python,
+# OpenCV, the backend and cloudflared, so nothing else is installed.
+#
+# Pushes to main publish both downloads on the release tagged
+# classroom-server, so these links always give the newest build:
+#   https://github.com/rahulk462/HandsOn-Physics/releases/download/classroom-server/HandsOnPhysicsServer-Windows.exe
+#   https://github.com/rahulk462/HandsOn-Physics/releases/download/classroom-server/HandsOnPhysicsServer-Mac.zip
+# Other branches and pull requests only build and test them.
+name: Classroom server
+
+on:
+  push:
+    branches: [main]
+    paths: [backend/**, physics_engine/**, .github/workflows/classroom-server.yml]
+  pull_request:
+    branches: [main]
+    paths: [backend/**, physics_engine/**, .github/workflows/classroom-server.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            asset: HandsOnPhysicsServer-Windows.exe
+            cloudflared: cloudflared-windows-amd64.exe
+          - os: macos-latest
+            asset: HandsOnPhysicsServer-Mac.zip
+            cloudflared: cloudflared-darwin-arm64.tgz
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pip install -r backend/packaging/requirements.txt
+
+      - name: Download cloudflared
+        run: |
+          curl -fsSL -o "${{ matrix.cloudflared }}" \
+            "https://github.com/cloudflare/cloudflared/releases/latest/download/${{ matrix.cloudflared }}"
+          case "${{ matrix.cloudflared }}" in
+            *.tgz) tar xzf "${{ matrix.cloudflared }}" ;;
+            *.exe) mv "${{ matrix.cloudflared }}" cloudflared.exe ;;
+          esac
+          ls -l cloudflared*
+
+      - name: Package
+        run: |
+          binary=cloudflared; [ "$RUNNER_OS" = Windows ] && binary=cloudflared.exe
+          pyinstaller --onefile --name HandsOnPhysicsServer \
+            --paths backend --paths . \
+            --collect-submodules uvicorn \
+            --hidden-import physics_engine.session \
+            --exclude-module mediapipe --exclude-module matplotlib --exclude-module tkinter \
+            --add-binary "$binary:." \
+            backend/classroom_server.py
+          ls -l dist
+
+      - name: Check it starts and gets a working address
+        run: |
+          exe=dist/HandsOnPhysicsServer; [ "$RUNNER_OS" = Windows ] && exe=dist/HandsOnPhysicsServer.exe
+          python backend/packaging/smoke_test.py "$exe"
+
+      - name: Name the download
+        run: |
+          mkdir out
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp dist/HandsOnPhysicsServer.exe "out/${{ matrix.asset }}"
+          else
+            # Double-clicking a program in Finder opens it in Terminal.
+            # ditto keeps the permission that makes it runnable.
+            mkdir mac && cp dist/HandsOnPhysicsServer "mac/HandsOn Physics Server"
+            chmod +x "mac/HandsOn Physics Server"
+            ditto -c -k --keepParent "mac/HandsOn Physics Server" "out/${{ matrix.asset }}"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: out/${{ matrix.asset }}
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish on the classroom-server release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view classroom-server >/dev/null 2>&1 || gh release create classroom-server \
+            --title "Classroom server" --latest=false \
+            --notes "Run HandsOn Physics tracking on a classroom computer at the full frame rate. Windows: download HandsOnPhysicsServer-Windows.exe and double-click it (if Windows says it protected your PC, choose More info, then Run anyway). Mac (Apple silicon): download HandsOnPhysicsServer-Mac.zip, open it, then right-click HandsOn Physics Server and choose Open. A page opens with the link and QR code for students. Keep the window open during class."
+          gh release upload classroom-server out/* --clobber
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/classroom-server" -f sha="$GITHUB_SHA" -F force=true || true

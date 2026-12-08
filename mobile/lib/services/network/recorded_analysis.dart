@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import '../../core/config/app_config.dart';
 import '../../models/physics_state.dart';
@@ -94,6 +95,7 @@ class RecordedAnalyzer {
     required SessionConfig config,
     required EncodedFrame selection,
     required RecordedSequence sequence,
+    EncodedFrame? secondSelection,
     void Function(double)? progress,
     void Function(PhysicsState)? onObservation,
   }) async {
@@ -113,10 +115,23 @@ class RecordedAnalyzer {
           'Recorded object initialization failed: ${initialization.reason}',
         );
       }
+      // Two-object modes: the backend waits for both before live frames.
+      if (secondSelection != null) {
+        final second = await socket.initialize(secondSelection, second: true);
+        if (second.status != 'initialized') {
+          throw StateError(
+            'Second object initialization failed: ${second.reason}',
+          );
+        }
+      }
+      final newestSelection = math.max(
+        selection.captureTime,
+        secondSelection?.captureTime ?? selection.captureTime,
+      );
       final states = <PhysicsState>[];
       for (var i = 0; i < sequence.frames.length; i++) {
         final frame = sequence.frames[i];
-        if (frame.captureTime <= selection.captureTime) {
+        if (frame.captureTime <= newestSelection) {
           throw StateError('Recording must be newer than the selected image.');
         }
         final expected = (socket.lastFrameId ?? -1) + 1;

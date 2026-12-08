@@ -1,0 +1,9 @@
+# What the classroom server download bundles: the backend's requirements
+# without mediapipe (an optional detector that is large and not used by the
+# app), plus the QR code on the start page and the packager.
+fastapi>=0.110
+uvicorn[standard]>=0.29
+numpy>=1.26
+opencv-python-headless>=4.9
+qrcode>=8.0
+pyinstaller>=6.10

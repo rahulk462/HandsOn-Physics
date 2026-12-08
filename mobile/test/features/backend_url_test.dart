@@ -183,4 +183,35 @@ void main() {
       expect(attempts, inInclusiveRange(2, 5));
     });
   });
+
+  group('linkedBackendUrl', () {
+    final pages = Uri.parse('https://rahulk462.github.io/HandsOn-Physics/');
+    test('reads the classroom link', () {
+      final page = pages.replace(
+        queryParameters: {
+          'server': 'wss://brave-otter.trycloudflare.com/ws/frames',
+        },
+      );
+      expect(
+        linkedBackendUrl(page),
+        'wss://brave-otter.trycloudflare.com/ws/frames',
+      );
+    });
+    test('fills in a bare tunnel name', () {
+      final page = pages.replace(
+        queryParameters: {'server': 'brave-otter.trycloudflare.com'},
+      );
+      expect(
+        linkedBackendUrl(page),
+        'wss://brave-otter.trycloudflare.com/ws/frames',
+      );
+    });
+    test('ignores a missing or unusable address', () {
+      expect(linkedBackendUrl(pages), isNull);
+      final insecure = pages.replace(
+        queryParameters: {'server': 'ws://192.168.1.20:8000/ws/frames'},
+      );
+      expect(linkedBackendUrl(insecure), isNull);
+    });
+  });
 }
