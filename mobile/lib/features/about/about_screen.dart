@@ -6,6 +6,7 @@ import '../../core/routing/router.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import 'demo_clip.dart';
 
 /// How to use the app, in plain words, for teachers and students who
 /// open it for the first time. Opens from the corner of home.
@@ -64,6 +65,14 @@ class AboutScreen extends StatelessWidget {
                             'acceleration and forces, with live graphs '
                             'alongside. It runs in the web browser, so there '
                             'is nothing to install.',
+                          ),
+                          const _Heading('See it in action'),
+                          const DemoClip(),
+                          const SizedBox(height: AppSpace.sm),
+                          const _Paragraph(
+                            'About a minute: setting up free fall and tracking a '
+                            'falling ball. The ball is drawn by computer, '
+                            'so the right answer is known.',
                           ),
                           const _Heading('What you need'),
                           const _Bullets([
